@@ -1,18 +1,18 @@
 # ha-archive-search
 
-Infrastructure-side search engine for archived Home Assistant versions.
+Infrastructure-side search, export and audit tooling for Home Assistant configuration snapshots.
 
-`ha-archive-search` is a search and exploration toolkit designed for long-lived Home Assistant archives stored outside Home Assistant itself.
+`ha-archive-search` is a search, inspection and export toolkit operating on extracted Home Assistant configuration corpora stored outside Home Assistant itself.
 
 The project provides:
 
 - a corpus search engine;
 - a CLI search interface;
 - a lightweight web application;
-- Markdown export capabilities;
+- Markdown export capabilities (compact and context modes);
 - Docker deployment support.
 
-The system is designed to operate on historical Home Assistant snapshots produced and retained on external infrastructure such as NAS systems.
+The system operates on immutable extracted snapshots produced and retained on external infrastructure such as NAS systems. It does not access the Home Assistant runtime directly.
 
 ---
 
@@ -24,27 +24,61 @@ Grouped rendering by version, file, and match occurrence.
 
 ![Structured search UI](docs/screenshots/search-ui.png)
 
-### Structured Markdown export
+### Compact Markdown export
 
-Deterministic Markdown export suitable for audits, sharing, and LLM-assisted investigation.
+Deterministic Markdown export suitable for audits, sharing, and AI-assisted review.
 
-![Structured Markdown export](docs/screenshots/markdown-export.png)
+![Compact Markdown export](docs/screenshots/markdown-export.png)
+
+### Context Markdown export
+
+Extended export with surrounding configuration context, optimised for AI-assisted workflows and deep inspection.
+
+![Context Markdown export](docs/screenshots/context-export.png)
 
 ---
 
 ## Philosophy
 
-Home Assistant is optimized for real-time automation and operational dashboards.
+Home Assistant excels at real-time automation and operational dashboards.
 
-`ha-archive-search` addresses a different problem:
+`ha-archive-search` addresses a different problem space:
 
-- historical exploration;
-- forensic investigation;
-- configuration archaeology;
-- long-term auditability;
-- large-scale textual search across archived versions.
+- infrastructure-side inspection;
+- offline configuration analysis;
+- large-scale textual search across extracted snapshots;
+- audit-oriented workflows;
+- AI-assisted configuration review;
+- portable Markdown export.
 
-The search system intentionally operates outside Home Assistant infrastructure.
+The search system intentionally operates outside Home Assistant infrastructure. Historical exploration remains possible, but is no longer the primary positioning.
+
+---
+
+## Operational model
+
+`ha-archive-search` sits at the end of a pipeline that begins inside Home Assistant:
+
+```text
+Home Assistant
+    ↓ encrypted backups
+ha-state-archive
+    ↓ immutable extracted snapshots
+ha-archive-search
+```
+
+`ha-archive-search` does not access the Home Assistant runtime directly. It operates exclusively on extracted snapshot corpora. This boundary is intentional and non-negotiable.
+
+---
+
+## Typical use cases
+
+- locate entity references across snapshot versions;
+- inspect dashboard and automation usage patterns;
+- export configuration context for audits or incident review;
+- investigate post-upgrade regressions against prior snapshots;
+- feed AI-assisted configuration review workflows;
+- analyze immutable extracted HA corpora offline.
 
 ---
 
@@ -52,14 +86,14 @@ The search system intentionally operates outside Home Assistant infrastructure.
 
 The long-term project direction is documented in [`docs/roadmap.md`](docs/roadmap.md).
 
-This roadmap is not a feature backlog. It defines:
+This roadmap is not a backlog. It defines:
 
 - the project's positioning;
 - architectural layers;
 - explicit non-goals;
 - accepted release sequence;
 - known risks;
-- the future archaeology doctrine.
+- future directions including configuration archaeology.
 
 Feature proposals and architectural changes should be evaluated against this document before implementation.
 
@@ -131,7 +165,8 @@ Engine (compact protocol v1)
 Parser (ParsedResults)
       │
       ├── HTML renderer
-      ├── Markdown renderer
+      ├── Compact Markdown renderer
+      ├── Context Markdown renderer
       └── Future machine-oriented exports
 ```
 
@@ -146,17 +181,27 @@ The architecture is intentionally layered.
 
 ## Markdown export
 
-`POST /export` produces a structured Markdown document derived from the engine output. Layout:
+`POST /export` produces a structured Markdown document derived from the engine output.
+
+### Compact export
+
+Default export mode. Layout:
 
 - `## Query` — search parameters and export timestamp.
 - `## Summary` — result count, version count, duration (engine footer). Always present: if the engine footer is not parsable, the block is emitted with a `Summary parsing: failed` diagnostic line.
 - `## Results` — per-version sections, per-file subsections with occurrence counts, per-hit bullets.
 
+### Context export
+
+Extended export mode. Produces surrounding configuration context for each match, optimised for AI-assisted review and deep inspection workflows.
+
+Context mode falls back to a raw fenced block under `## Results`. The `## Summary` block follows the same diagnostic rule.
+
+---
+
 File naming: `ha_archive_search_<slug>_<YYYY-MM-DD_HH-MM>.md`.
 
 The export is generated in memory and streamed as `text/markdown; charset=utf-8`. No file is written on the host.
-
-Context mode falls back to a raw fenced block under `## Results`. The `## Summary` block follows the same diagnostic rule.
 
 Empty results: a single `_No results._` line under `## Results`. `## Summary` is still emitted, either nominally if the engine produced a zero-result footer, or with the diagnostic line otherwise.
 
@@ -189,7 +234,8 @@ The compact protocol contract is intentionally validated across:
 - version-aware archive traversal;
 - compact protocol v1;
 - text-based filtering with documentation scope control;
-- structured Markdown export;
+- compact Markdown export;
+- context Markdown export;
 - Docker deployment;
 - doctrine validation;
 - renderer golden validation.
@@ -203,6 +249,7 @@ Current roadmap directions include:
 - machine-oriented exports;
 - bounded boolean search;
 - version-range filtering;
+- configurable audit workflows;
 - configuration archaeology.
 
 The roadmap also documents rejected directions such as persistent indexing, MQTT integration inside the project, and platform-style API expansion.
