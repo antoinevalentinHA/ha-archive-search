@@ -23,6 +23,27 @@ The system is designed to replace ad-hoc local search scripts and enables consul
 
 ---
 
+## Positioning
+
+Home Assistant provides extensive tooling for the present
+state of a system: dashboards, automations, monitoring,
+alerting, and runtime control.
+
+`ha-archive-search` addresses an orthogonal problem:
+long-term memory of the system itself.
+
+The project focuses on historical understanding of
+configuration evolution across archive versions:
+- structural drift;
+- entity lifecycle;
+- historical auditability;
+- configuration archaeology.
+
+The project intentionally operates outside Home Assistant
+runtime concerns.
+
+---
+
 ## Data source
 
 The search engine operates exclusively on a `versions/` directory containing extracted Home Assistant snapshots.
@@ -62,6 +83,29 @@ The engine produces no Home Assistant decisions.
 | VPN / LAN              | Network access control                  |
 
 The web layer makes no decisions, parses no business logic, and never modifies data. It orchestrates, presents, and encapsulates. The CLI engine remains the functional authority.
+
+---
+
+## Architectural layers
+
+The project is organized into distinct conceptual layers.
+
+| Layer | Nature | Responsibility |
+|---|---|---|
+| Engine | structural | filesystem search and compact stdout generation |
+| Parser | contractual | typed interpretation of engine output |
+| Renderers | presentation | deterministic HTML and Markdown rendering |
+| Machine-oriented exports | integration | stable third-party consumable outputs |
+| Archaeology | inferential | historical interpretation of corpus evolution |
+
+The separation between these layers is intentional.
+
+The structural layers never perform semantic inference.
+Inferential capabilities belong exclusively to the
+future archaeology layer.
+
+The archaeology layer is governed by its own doctrine
+and contract, separate from the structural search layer.
 
 ---
 
@@ -107,7 +151,6 @@ Phase 1 is not a user interface. All user-facing consultation goes through Phase
 - plain text search;
 - case-insensitive by default;
 - strict case option;
-- regex option;
 - search in the latest version;
 - search in a specific version;
 - multi-version search.
@@ -247,10 +290,20 @@ When results are truncated, the output indicates it explicitly. This indication 
 - multi-version search with grouping;
 - direct link to file or result;
 - grep comparison between two versions;
-- entity dependency search;
-- entity-to-file consumption graph.
+- archaeology-layer capabilities (future contract-defined scope).
 
 Structured Markdown export is now produced by the webapp from the compact engine stdout. A future machine-oriented engine output format (for example JSON or NDJSON) remains possible, but is not required for the current human-readable structured Markdown export.
+
+---
+
+## Governance and roadmap
+
+Long-term roadmap, governance rules, architectural
+non-goals, and archaeology doctrine are defined in
+`roadmap.md`.
+
+`vision_domaine.md` intentionally focuses on domain
+scope and conceptual architecture.
 
 ---
 
