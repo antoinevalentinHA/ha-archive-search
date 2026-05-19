@@ -57,7 +57,7 @@ The following capabilities are explicitly **not** part of this project. This lis
 
 **No tagging, no annotations, no comments.** Adding mutable metadata layers over the corpus would compromise determinism and reproducibility. Annotations belong to external tooling that consumes the project's outputs.
 
-**No "smart" semantic enrichment in the search layer.** The search layer is strictly structural. Inferential capabilities are confined to a separate archaeology layer (see §4 and §8), which carries its own doctrine and its own contract.
+**No "smart" semantic enrichment in the search layer.** The search layer is strictly structural. Inferential capabilities are confined to a separate archaeology layer (see §4 and §9), which carries its own doctrine and its own contract.
 
 **No Elasticsearch, Solr, tantivy, or equivalent heavyweight indexing engine.** The corpus scale targeted by the project (hundreds of versions, gigabytes of text) does not justify the operational cost of these systems. Should performance become a real constraint, the response is to optimize the existing `rg`-based engine, not to adopt a different category of tool.
 
@@ -65,7 +65,7 @@ The following capabilities are explicitly **not** part of this project. This lis
 
 **No MQTT integration inside the project.** MQTT supervision of the corpus is a legitimate use case, but it belongs to consumers of the project's logs and HTTP endpoints, not to the project itself.
 
-**No general-purpose regex search exposed to users.** Regex introduces ReDoS risk, opaque failure modes, and a steep UX curve. A bounded boolean grammar (see §7, v0.5.0) provides equivalent expressive power for realistic audit queries without these costs.
+**No general-purpose regex search exposed to users.** Regex introduces ReDoS risk, opaque failure modes, and a steep UX curve. A bounded boolean grammar (see §8, v0.5.0) provides equivalent expressive power for realistic audit queries without these costs.
 
 ---
 
@@ -83,32 +83,79 @@ The project is organized in five conceptual layers, each with a distinct nature 
 
 The separation between layers is not optional. It is the project's primary defense against doctrinal drift. The engine never knows about presentation. The parser never knows about archaeology. The renderers never invent content. The archaeology layer never silently borrows authority from the layers below it.
 
-The four lower layers (Engine, Parser, Renderers, Machine-oriented exports) operate on a strict structural basis: their output is fully derivable from the corpus by deterministic transformation. The archaeology layer (§8) operates on an inferential basis: its output includes interpretations of the corpus that are not directly observable in it. The boundary between these two regimes is rigorously enforced.
+The four lower layers (Engine, Parser, Renderers, Machine-oriented exports) operate on a strict structural basis: their output is fully derivable from the corpus by deterministic transformation. The archaeology layer (§9) operates on an inferential basis: its output includes interpretations of the corpus that are not directly observable in it. The boundary between these two regimes is rigorously enforced.
 
 ---
 
-## 5. Current state (v0.3.1)
+## 5. Current state (v0.4.0)
 
-This section reflects the actual state of the project as of v0.3.1.
+This section reflects the actual state of the project as of v0.4.0.
 
 ### Delivered
 
-- **Engine**: `rg`-backed search across versioned archive corpora, with compact and context output modes. Three footer formats emitted (nominal, truncated, timeout). Unchanged since v0.3.0.
-- **Parser**: `parse_compact_output()` produces a typed immutable `ParsedResults` model with `Hit`, `FileResult`, `VersionResult`, and `Summary` dataclasses. Recognizes all three engine footer formats via a regex cascade (`SUMMARY_RE_NOMINAL`, `SUMMARY_RE_TRUNCATED`, `SUMMARY_RE_TIMEOUT`).
-- **HTML renderer**: Jinja-based template rendering grouped results by version and file, with status-discriminated badges for truncated and timeout cases. Nominal output remains visually backward-compatible with v0.3.0.
-- **Markdown export**: structured per-version, per-file output via `/export`. Status-discriminated `## Summary` block. Adaptive backtick fence escaping for hit content.
-- **Tests**: 12 pytest cases versioned in `tests/`, covering parser cases (5), Markdown rendering (4), and HTML rendering (3). Suite runs in under 200 ms.
-- **CI**: GitHub Actions workflow runs pytest on every push and pull request, Python 3.11.
-- **Documentation**: doctrinal contracts (`contrat_webapp.md`, `contrat_moteur_cli.md`, `vision_domaine.md`) updated to reflect v0.3.x structured rendering.
-- **README**: includes screenshots demonstrating nominal HTML and Markdown rendering.
+- **Engine**:
+  `rg`-backed search across versioned archive corpora, with compact and context output modes.
+
+- **Compact protocol**:
+  formal compact protocol contract (`v1`) with in-stream version marker:
+
+  ```text
+  # ha-archive-search compact v1
+  ```
+
+- **Parser**:
+  `parse_compact_output()` produces a typed immutable `ParsedResults` model with protocol validation and compatibility handling.
+
+- **HTML renderer**:
+  structured grouped rendering with validated nominal rendering behavior.
+
+- **Markdown export**:
+  structured deterministic export validated through renderer golden tests.
+
+- **Validation**:
+  - parser compatibility tests;
+  - engine contract tests;
+  - renderer golden tests;
+  - doctrine drift validation;
+  - compact legacy compatibility validation.
+
+- **CI**:
+  GitHub Actions matrix validation on Python 3.11, 3.12, and 3.13.
+
+- **Operational maturity**:
+  - structured logging;
+  - Docker healthcheck;
+  - enriched `/health` endpoint;
+  - doctrine validation integrated into CI and pre-commit.
 
 ### Engine invariants preserved
 
-The engine has not changed between v0.3.0 and v0.3.1. The file `engine.py` is byte-identical across the two releases. The webapp layer evolved without forcing engine evolution, validating the layer separation.
+The engine remains intentionally simple:
+
+- no indexing;
+- no database;
+- no JSON protocol;
+- no realtime daemon;
+- no semantic enrichment.
+
+The compact protocol remains:
+
+- human-readable;
+- grepable;
+- shell-friendly;
+- dependency-light.
 
 ### Doctrinal alignment
 
-The three blockers identified in the v0.3.0 consolidated audit (B1: footer signal loss, B2: contradictory documentation, B3: silent content trimming) are corrected. The audit checklist is fully satisfied.
+The project now enforces explicit separation between:
+
+- engine;
+- parser;
+- renderers;
+- future machine-oriented exports;
+- future archaeology.
+
+The compact protocol is now formally contractualized.
 
 ### Open debts
 
@@ -118,108 +165,57 @@ See §6.
 
 ## 6. Open debts
 
-These items are known, scoped, and intentionally deferred to subsequent releases. They are not bugs but architectural gaps that should be closed before the project takes on new responsibilities.
+The foundational protocol and validation debts identified during the v0.3.x cycle are now closed in v0.4.0.
 
-**D1 — Formal compact format contract.** The webapp parser depends on the exact textual format emitted by `engine.format_footer()`. No formal grammar contract links the two. A cosmetic change in the engine breaks the webapp parser silently. Target: v0.4.0.
+Resolved:
 
-**D2 — In-stream format version marker.** The engine emits no version identifier for its compact format. A parser cannot detect at runtime that it is being fed an unsupported format version. Target: v0.4.0.
+- D1 — Formal compact format contract.
+- D2 — In-stream format version marker.
+- D3 — Engine-side footer contract validation.
+- D4 — Renderer golden validation.
+- D5 — Structured logging.
+- D6 — Docker healthcheck.
+- D7 — Single source of version.
+- D8 — Multi-Python CI matrix.
+- D9 — Doctrine drift validation.
 
-**D3 — Engine-side footer fixture tests.** Existing tests validate the parser against synthetic footers. No test validates that the engine actually emits the footers the parser expects. The coupling between the two layers is verified only by manual inspection. Target: v0.4.0.
-
-**D4 — Golden tests for renderers.** Renderer tests are unit-level. No end-to-end snapshot test verifies that a full stdout from the engine produces a byte-stable HTML or Markdown document. Whitespace, structure, and corner cases are not pinned. Target: v0.4.0.
-
-**D5 — Structured logging.** No `logging` import anywhere in the package. Exceptions are swallowed silently in `webapp.run_search_cli()`. Operational diagnostics are unavailable. Target: v0.3.2.
-
-**D6 — Docker healthcheck.** The `/health` endpoint exists but is not wired to a `HEALTHCHECK` directive in the Dockerfile. Container orchestrators cannot detect a degraded state. Target: v0.3.2.
-
-**D7 — Single source of version.** `_version.py` and `pyproject.toml` duplicate the version string. Two files to edit for each release. Target: v0.3.2.
-
-**D8 — Multi-Python CI matrix.** CI fixes Python 3.11 while `pyproject.toml` accepts `>=3.11`. Compatibility with 3.12 and 3.13 is unverified. Target: v0.3.2.
-
-**D9 — Pre-commit doctrinal drift check.** No automated mechanism prevents the reintroduction of v0.2.x doctrinal phrases in `docs/`. The risk of contradiction recurring in future amendments is uncontrolled. Target: v0.3.2.
+The remaining roadmap now focuses on capability expansion rather than infrastructural stabilization.
 
 ---
 
-## 7. Consolidated roadmap
-
-Four releases are planned. The sequence is intentional: each release closes a specific category of debt or opens a specific capability, and each one assumes the previous one is delivered.
-
-The roadmap is **dense**, not exhaustive. Items listed here are committed. Items absent from this section are either rejected (§9) or not yet decided (§10).
+## 7. Delivered roadmap milestones
 
 ### v0.3.2 — Operational hardening
 
-**Objective.** Close the operational debt accumulated during the v0.3.x feature work. No new functional capabilities.
+Delivered.
 
-**Scope.**
+Implemented:
 
-- D5 — Structured logging via stdlib `logging`. Events: `search_completed`, `search_timeout`, `search_internal_error`, `parser_unrecognized_footer`, `parser_unparsable_line`. Each event carries structured fields (query slug, duration, counts).
-- D6 — `HEALTHCHECK` directive in Dockerfile wired to `/health`.
-- D7 — Dynamic version resolution via `[tool.setuptools.dynamic]`. `_version.py` becomes the single source.
-- D8 — CI matrix expanded to Python 3.11, 3.12, 3.13.
-- D9 — Pre-commit hook scanning `docs/` for banned v0.2.x phrases.
-- Enriched `/health` payload: engine availability, corpus accessibility, version, build identifier.
-
-**Invariants preserved.**
-
-- Engine unchanged.
-- HTTP contracts unchanged.
-- Data model unchanged.
-
-**Risks.**
-
-- Logging volume regression on busy NAS deployments. Mitigation: events emitted at `INFO` level, debug-level diagnostics opt-in via environment variable.
-
-**Non-objectives.**
-
-- No new functional surface.
-- No format contract changes.
-- No new endpoints beyond enriched `/health`.
-
-**Value.**
-
-- Operational visibility on NAS deployments.
-- Reduced risk of silent failure modes.
-- Production readiness improved without scope expansion.
-
-**Estimated effort.** One developer-day.
+- structured runtime logging;
+- Docker healthcheck;
+- multi-version CI matrix;
+- doctrine drift validation;
+- enriched operational health surface.
 
 ---
 
 ### v0.4.0 — Formal compact contract
 
-**Objective.** Promote the engine's compact output format from an implicit convention to a versioned, opposable contract. Close the coupling debt between engine and parser.
+Delivered.
 
-**Scope.**
+Implemented:
 
-- D1 — `contrat_moteur_cli.md` extended with a normative section defining the compact format as a versioned contract. Includes BNF grammar for the three footer variants, structural rules for hit lines, separator conventions, and a drift policy.
-- D2 — Engine emits an in-stream format version marker (`# ha-archive-search compact v1`) as the first line of its compact output. The parser reads it, logs the format version at startup, and emits a warning on unsupported versions.
-- D3 — Test module `tests/test_engine_footer_contract.py` invokes `engine.format_footer()` directly for each of the three footer variants and asserts that the resulting line matches the corresponding webapp regex. This locks the cross-layer coupling.
-- D4 — Golden test module `tests/test_renderer_snapshots.py` with fixture stdout files in `tests/fixtures/` and expected output snapshots. Covers nominal, truncated, timeout, zero-result, and context-mode cases.
-
-**Invariants preserved.**
-
-- The compact format remains the canonical engine output for human and webapp consumption.
-- The parser remains structural: no inference is introduced.
-- HTTP contracts unchanged.
-
-**Risks.**
-
-- A future engine modification to the format would now require a coordinated breaking change (version bump + parser update + contract amendment). This is the intended cost. Mitigation: the BNF grammar and the in-stream version marker make the coordination explicit.
-
-**Non-objectives.**
-
-- No NDJSON output yet. The compact format remains the only engine output. Machine-oriented exports are a v0.5.0 concern.
-- No archaeology features.
-
-**Value.**
-
-- The engine ↔ webapp coupling becomes verified, not asserted. Future contributors cannot inadvertently break it.
-- The compact format becomes consumable by third-party tools (RAG, agents, external renderers) with documented stability guarantees.
-- Renderer behavior becomes byte-pinned by golden tests, eliminating the class of whitespace and structural regressions.
-
-**Estimated effort.** Three to four developer-days.
+- compact protocol v1;
+- in-stream protocol marker;
+- parser compatibility handling;
+- engine ↔ parser contract validation;
+- renderer golden validation;
+- doctrinal compact protocol formalization.
 
 ---
+
+## 8. Consolidated roadmap
+
 
 ### v0.5.0 — Machine-oriented exploration
 
@@ -271,7 +267,7 @@ The roadmap is **dense**, not exhaustive. Items listed here are committed. Items
 - Rename inference: detection of likely entity renames (e.g., `sensor.heating_temp` → `sensor.boiler_temp`) based on deterministic, documented rules. Always presented as inference with explicit confidence and alternatives. Never as fact.
 - Timeline view: a minimal temporal visualization of the corpus, anchored on archive timestamps. Read-only, no interactivity beyond navigation.
 
-**Doctrine.** This release introduces the archaeology layer. The layer is governed by a separate contract (`contrat_archaeology.md`) and operates under a distinct doctrine from the search layer. The fundamental invariant is the **fact/inference distinction** (§8). All inferential output must expose its confidence, the rules that produced it, and competing interpretations when applicable.
+**Doctrine.** This release introduces the archaeology layer. The layer is governed by a separate contract (`contrat_archaeology.md`) and operates under a distinct doctrine from the search layer. The fundamental invariant is the **fact/inference distinction** (§9). All inferential output must expose its confidence, the rules that produced it, and competing interpretations when applicable.
 
 **Invariants preserved.**
 
@@ -281,7 +277,7 @@ The roadmap is **dense**, not exhaustive. Items listed here are committed. Items
 
 **Risks.**
 
-- The boundary between fact and inference can erode under feature pressure ("just one heuristic"). Mitigation: §8 invariants are enforced from day one, no exception.
+- The boundary between fact and inference can erode under feature pressure ("just one heuristic"). Mitigation: §9 invariants are enforced from day one, no exception.
 - Rename inference is the most exposed surface to false positives. Mitigation: explicit confidence, alternative interpretations, refusal to infer in low-confidence cases.
 - The archaeology layer can be confused with an "AI" feature, attracting irrelevant expectations. Mitigation: positioning explicitly emphasizes determinism, traceability, contestability.
 
@@ -303,11 +299,11 @@ The roadmap is **dense**, not exhaustive. Items listed here are committed. Items
 
 ---
 
-## 8. Archaeology doctrine (forward-looking)
+## 9. Archaeology doctrine (forward-looking)
 
 This section defines the doctrine that will govern the archaeology layer introduced in v0.6.0. It is published in advance of the implementation because the discipline must precede the code. The detailed contract will live in `contrat_archaeology.md` and will refine, not contradict, what follows.
 
-### 8.1 The fact / inference distinction
+### 9.1 The fact / inference distinction
 
 The archaeology layer operates on two categories of statements about the corpus.
 
@@ -325,7 +321,7 @@ The archaeology layer operates on two categories of statements about the corpus.
 
 Facts are reproducible without judgment. Inferences require interpretive rules, which can produce different outputs depending on parameter choices.
 
-### 8.2 Fundamental invariants
+### 9.2 Fundamental invariants
 
 The following invariants are non-negotiable. They define the archaeology layer's contract with its users.
 
@@ -340,7 +336,7 @@ The following invariants are non-negotiable. They define the archaeology layer's
 
 > The archaeology layer never depends on machine learning, probabilistic models with opaque parameters, or external services. All inference is deterministic.
 
-### 8.3 Output structure
+### 9.3 Output structure
 
 Inferential output is structured to make its epistemic status explicit. Indicative example for an entity lifecycle query:
 
@@ -363,7 +359,7 @@ Entity lifecycle for sensor.heating_temp:
 
 The `[FACT]` and `[INFERENCE]` markers are not cosmetic. They are part of the contract: any consumer of the archaeology layer can rely on them to discriminate epistemic categories programmatically.
 
-### 8.4 Why this matters
+### 9.4 Why this matters
 
 A configuration archaeology toolkit that conflates facts and inferences produces what amounts to a fabricated history. A user reading "sensor.foo was renamed to sensor.bar on 2026-01-12" without further qualification has no way to know whether this is an observation or an interpretation. If the interpretation is wrong, the user has been misled by their own tooling.
 
@@ -371,7 +367,7 @@ The fact/inference discipline is the project's response to this risk. It is also
 
 ---
 
-## 9. Deferred and rejected ideas
+## 10. Deferred and rejected ideas
 
 This section preserves the rationale behind decisions not to pursue specific directions. Its purpose is to prevent these ideas from re-emerging as if novel.
 
@@ -395,7 +391,7 @@ This section preserves the rationale behind decisions not to pursue specific dir
 
 ---
 
-## 10. Open questions
+## 11. Open questions
 
 The following architectural questions remain open and will be resolved in the course of the corresponding release.
 
@@ -411,7 +407,7 @@ The following architectural questions remain open and will be resolved in the co
 
 ---
 
-## 11. Risk register
+## 12. Risk register
 
 This section enumerates the principal risks to the project's long-term coherence. Each risk is paired with the structural defense already in place or planned.
 
@@ -419,9 +415,9 @@ This section enumerates the principal risks to the project's long-term coherence
 
 **Platform drift.** Gradual evolution toward a multi-tenant, authenticated, hosted product. Defense: §3 non-goals explicit on this point. Any contribution moving in this direction is filtered out by reference to §3.
 
-**Fact / inference conflation.** Risk that the archaeology layer's outputs are consumed or rendered as if they were factual statements. Defense: §8 invariants enforced at the layer boundary, `[FACT]` / `[INFERENCE]` markers in all archaeology output, contract refusal of opaque heuristics.
+**Fact / inference conflation.** Risk that the archaeology layer's outputs are consumed or rendered as if they were factual statements. Defense: §9 invariants enforced at the layer boundary, `[FACT]` / `[INFERENCE]` markers in all archaeology output, contract refusal of opaque heuristics.
 
-**Opaque heuristics.** Risk that the archaeology layer accumulates undocumented rules over time, making its output non-reproducible. Defense: §8.2 invariant requiring every rule to be documented, reproducible, contestable. New rules cannot ship without contract amendment.
+**Opaque heuristics.** Risk that the archaeology layer accumulates undocumented rules over time, making its output non-reproducible. Defense: §9.2 invariant requiring every rule to be documented, reproducible, contestable. New rules cannot ship without contract amendment.
 
 **Loss of determinism.** Risk that performance optimizations or convenience features introduce non-determinism (caching, indexing, ML, external services). Defense: §3 non-goals exclude the structural enablers of non-determinism. Every layer is required to produce identical outputs from identical corpus inputs.
 
@@ -435,7 +431,7 @@ This section enumerates the principal risks to the project's long-term coherence
 
 ---
 
-## 12. Governance
+## 13. Governance
 
 This document is the project's governance reference. Three rules apply.
 
@@ -443,7 +439,7 @@ This document is the project's governance reference. Three rules apply.
 
 **Precedence.** When a feature proposal conflicts with this document, the document takes precedence. Resolving the conflict requires either amending the document (with justification) or rejecting the proposal.
 
-**Visibility.** Every release candidate must be reviewed against §3 (non-goals), §6 (open debts), §7 (committed scope), and §11 (risks). A release that introduces a non-goal, ignores a committed debt, or materially alters a documented invariant is not releasable without prior amendment of this document.
+**Visibility.** Every release candidate must be reviewed against §3 (non-goals), §6 (open debts), §8 (committed scope), and §11 (risks). A release that introduces a non-goal, ignores a committed debt, or materially alters a documented invariant is not releasable without prior amendment of this document.
 
 ---
 

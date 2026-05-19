@@ -65,6 +65,36 @@ Feature proposals and architectural changes should be evaluated against this doc
 
 ---
 
+## Compact protocol
+
+The compact engine output is formally versioned and validated.
+
+Current protocol marker:
+
+```text
+# ha-archive-search compact v1
+```
+
+The compact protocol defines:
+
+- stream grammar;
+- compatibility guarantees;
+- parser obligations;
+- drift policy;
+- breaking-change expectations.
+
+The protocol remains:
+
+- human-readable;
+- grepable;
+- shell-friendly;
+- dependency-light;
+- infrastructure-oriented.
+
+Legacy compatibility remains intentionally supported through best-effort parser behavior.
+
+---
+
 ## Integration contract
 
 `ha-archive-search` operates on archives produced by [`ha-state-archive`](https://github.com/antoinevalentinHA/ha-state-archive).
@@ -95,12 +125,22 @@ No direct dependency on `ha-state-archive` Python code exists.
 Archive corpus
       │
       ▼
-Search engine
+Engine (compact protocol v1)
       │
-      ├── CLI interface
-      ├── Markdown export
-      └── Web application
+      ▼
+Parser (ParsedResults)
+      │
+      ├── HTML renderer
+      ├── Markdown renderer
+      └── Future machine-oriented exports
 ```
+
+The architecture is intentionally layered.
+
+- The engine owns search semantics.
+- The parser owns the compact protocol contract.
+- Renderers perform structural presentation only.
+- No renderer performs semantic inference.
 
 ---
 
@@ -122,26 +162,44 @@ Empty results: a single `_No results._` line under `## Results`. `## Summary` is
 
 ---
 
+## Validation
+
+The project includes:
+
+- parser compatibility tests;
+- engine contract tests;
+- renderer golden tests;
+- doctrine drift validation;
+- multi-version CI validation.
+
+The compact protocol contract is intentionally validated across:
+
+- engine emission;
+- parser consumption;
+- HTML rendering;
+- Markdown rendering.
+
+---
+
 ## Features
 
 ### Current
 
 - recursive filesystem search;
 - version-aware archive traversal;
+- compact protocol v1;
 - text-based filtering with documentation scope control;
-- Markdown export;
-- Docker deployment.
+- structured Markdown export;
+- Docker deployment;
+- doctrine validation;
+- renderer golden validation.
 
 ### Planned
 
 The planned evolution is governed by [`docs/roadmap.md`](docs/roadmap.md).
 
-Near-term directions include:
+Current roadmap directions include:
 
-- operational hardening;
-- formal compact format contract;
-- structured logging;
-- Docker healthcheck;
 - machine-oriented exports;
 - bounded boolean search;
 - version-range filtering;
@@ -195,6 +253,7 @@ Advanced users may replace this with a custom UID:GID mapping.
 src/        source code
 docker/     Dockerfile and Docker Compose configuration
 docs/       domain vision, roadmap, and implementation contracts
+tests/      protocol, parser, renderer, and doctrine validation
 ```
 
 Documentation contracts and governance documents are located in `docs/`.
