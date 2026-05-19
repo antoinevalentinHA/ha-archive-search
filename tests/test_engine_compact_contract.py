@@ -39,11 +39,13 @@ Refs:
 from __future__ import annotations
 
 from ha_archive_search.engine import (
+    COMPACT_FORMAT_MARKER,
     SEP_LIGHT,
     Match,
     SearchResult,
     format_compact,
     format_footer,
+    print_output,
 )
 from ha_archive_search.webapp import (
     COMPACT_LINE_RE,
@@ -227,3 +229,49 @@ def test_compact_hit_line_preserves_trailing_whitespace_in_content() -> None:
         f"trailing whitespace not preserved verbatim. "
         f"expected suffix {expected_suffix!r}, got line {line!r}"
     )
+
+
+def test_print_output_emits_compact_format_marker_first(capsys) -> None:
+    """Compact mode stdout starts with the compact v1 marker."""
+    result = SearchResult(
+        matches=[],
+        versions_count=1,
+        shown_count=0,
+        total_count=0,
+        truncated=False,
+        duration_s=0.01,
+        timed_out=False,
+    )
+
+    class Args:
+        mode = "compact"
+
+    print_output(result, Args())
+
+    stdout = capsys.readouterr().out.splitlines()
+
+    assert stdout[0] == COMPACT_FORMAT_MARKER
+    assert stdout[1] == SEP_LIGHT
+
+
+def test_print_output_does_not_emit_marker_in_context_mode(capsys) -> None:
+    """Context mode is intentionally outside the compact stability contract."""
+    result = SearchResult(
+        matches=[],
+        versions_count=1,
+        shown_count=0,
+        total_count=0,
+        truncated=False,
+        duration_s=0.01,
+        timed_out=False,
+    )
+
+    class Args:
+        mode = "context"
+
+    print_output(result, Args())
+
+    stdout = capsys.readouterr().out.splitlines()
+
+    assert COMPACT_FORMAT_MARKER not in stdout
+    assert stdout[0] == SEP_LIGHT

@@ -64,6 +64,9 @@ HARD_MAX_TIMEOUT = 30
 SEP_HEAVY = "═" * 59
 SEP_LIGHT = "─" * 59
 
+COMPACT_FORMAT_VERSION = "v1"
+COMPACT_FORMAT_MARKER = f"# ha-archive-search compact {COMPACT_FORMAT_VERSION}"
+
 VERSION_NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}")
 
 
@@ -750,6 +753,8 @@ def format_footer(result: SearchResult) -> str:
 
 def print_output(result: SearchResult, args: argparse.Namespace) -> None:
     lines = format_compact(result) if args.mode == "compact" else format_context(result)
+    if args.mode == "compact":
+        print(COMPACT_FORMAT_MARKER)
     for line in lines:
         print(line)
     print(format_footer(result))

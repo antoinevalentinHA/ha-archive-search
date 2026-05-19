@@ -42,6 +42,10 @@ COMPACT_LINE_RE = re.compile(
     r"(?P<content>.*)$"
 )
 
+COMPACT_FORMAT_MARKER_RE = re.compile(
+    r"^# ha-archive-search compact (?P<version>v\d+)$"
+)
+
 # ---------------------------------------------------------------------------
 # Footer recognition cascade (v0.3.1).
 #
@@ -265,6 +269,54 @@ def _try_match_footer(line: str) -> Summary | None:
         )
 
     return None
+
+
+def _consume_format_marker(
+    lines: list[str],
+) -> tuple[list[str], str | None]:
+    """Consume the compact format marker from the first line.
+
+    Returns:
+      - remaining lines
+      - detected format version (or None)
+
+    Behaviors:
+      - known marker ("v1"):
+          consumed silently.
+      - unknown marker ("v2+", etc.):
+          consumed with warning, best-effort parsing retained.
+      - missing marker:
+          warning, no consume.
+      - malformed marker-like line:
+          warning, no consume.
+    """
+    if not lines:
+        logger.warning("compact_format_marker_missing")
+        return lines, None
+
+    first = lines[0]
+
+    m = COMPACT_FORMAT_MARKER_RE.fullmatch(first)
+    if m:
+        version = m.group("version")
+
+        if version != "v1":
+            logger.warning(
+                "compact_format_marker_unknown version=%r",
+                version,
+            )
+
+        return lines[1:], version
+
+    if first.startswith("# ha-archive-search compact"):
+        logger.warning(
+            "compact_format_marker_malformed line=%r",
+            first,
+        )
+        return lines, None
+
+    logger.warning("compact_format_marker_missing")
+    return lines, None
 
 
 def render_markdown_query(query: str, options: dict[str, bool]) -> str:
@@ -530,8 +582,11 @@ def parse_compact_output(output: str) -> ParsedResults:
     """
     versions_acc: dict[str, dict[str, list[Hit]]] = {}
     summary: Summary | None = None
-
-    for raw_line in output.splitlines():
+    
+    raw_lines = output.splitlines()
+    lines, _format_version = _consume_format_marker(raw_lines)
+    
+    for raw_line in lines:
         line = raw_line.rstrip("\n")
         candidate = _try_match_footer(line)
         if candidate is not None:
@@ -566,7 +621,7 @@ def parse_compact_output(output: str) -> ParsedResults:
     )
 
     if summary is None:
-        for raw_line in output.splitlines():
+        for raw_line in lines:
             line = raw_line.rstrip("\n")
     
             if "duration" in line:
