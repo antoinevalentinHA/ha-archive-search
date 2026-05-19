@@ -59,3 +59,62 @@ def test_parse_compact_preserves_trailing_spaces_in_hit_content():
     hit = parsed.versions[0].files[0].hits[0]
 
     assert hit.content == " content with trailing   "
+
+
+def test_parse_compact_consumes_v1_format_marker():
+    output = (
+        "# ha-archive-search compact v1\n"
+        "[2026-05-18_x] config.yaml:12: hello\n"
+        f"3 results across 2 versions  {BULLET}  duration 0.18 s"
+    )
+
+    parsed = parse_compact_output(output)
+
+    assert parsed.summary is not None
+    assert parsed.summary.status == "nominal"
+    assert parsed.versions[0].version == "2026-05-18_x"
+    assert parsed.versions[0].files[0].path == "config.yaml"
+
+
+def test_parse_compact_warns_and_parses_future_format_marker(caplog):
+    output = (
+        "# ha-archive-search compact v2\n"
+        "[2026-05-18_x] config.yaml:12: hello\n"
+        f"3 results across 2 versions  {BULLET}  duration 0.18 s"
+    )
+
+    parsed = parse_compact_output(output)
+
+    assert parsed.summary is not None
+    assert parsed.summary.status == "nominal"
+    assert parsed.versions[0].version == "2026-05-18_x"
+    assert "compact_format_marker_unknown" in caplog.text
+
+
+def test_parse_compact_warns_and_parses_missing_format_marker(caplog):
+    output = (
+        "[2026-05-18_x] config.yaml:12: hello\n"
+        f"3 results across 2 versions  {BULLET}  duration 0.18 s"
+    )
+
+    parsed = parse_compact_output(output)
+
+    assert parsed.summary is not None
+    assert parsed.summary.status == "nominal"
+    assert parsed.versions[0].version == "2026-05-18_x"
+    assert "compact_format_marker_missing" in caplog.text
+
+
+def test_parse_compact_warns_and_parses_malformed_format_marker(caplog):
+    output = (
+        "# ha-archive-search compact alpha\n"
+        "[2026-05-18_x] config.yaml:12: hello\n"
+        f"3 results across 2 versions  {BULLET}  duration 0.18 s"
+    )
+
+    parsed = parse_compact_output(output)
+
+    assert parsed.summary is not None
+    assert parsed.summary.status == "nominal"
+    assert parsed.versions[0].version == "2026-05-18_x"
+    assert "compact_format_marker_malformed" in caplog.text
