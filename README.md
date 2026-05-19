@@ -48,6 +48,23 @@ The search system intentionally operates outside Home Assistant infrastructure.
 
 ---
 
+## Governance and roadmap
+
+The long-term project direction is documented in [`docs/roadmap.md`](docs/roadmap.md).
+
+This roadmap is not a feature backlog. It defines:
+
+- the project's positioning;
+- architectural layers;
+- explicit non-goals;
+- accepted release sequence;
+- known risks;
+- the future archaeology doctrine.
+
+Feature proposals and architectural changes should be evaluated against this document before implementation.
+
+---
+
 ## Integration contract
 
 `ha-archive-search` operates on archives produced by [`ha-state-archive`](https://github.com/antoinevalentinHA/ha-state-archive).
@@ -117,11 +134,20 @@ Empty results: a single `_No results._` line under `## Results`. `## Summary` is
 
 ### Planned
 
-- indexed search;
-- semantic diff navigation;
-- archive metadata search;
-- MQTT supervision;
-- search statistics.
+The planned evolution is governed by [`docs/roadmap.md`](docs/roadmap.md).
+
+Near-term directions include:
+
+- operational hardening;
+- formal compact format contract;
+- structured logging;
+- Docker healthcheck;
+- machine-oriented exports;
+- bounded boolean search;
+- version-range filtering;
+- configuration archaeology.
+
+The roadmap also documents rejected directions such as persistent indexing, MQTT integration inside the project, and platform-style API expansion.
 
 ---
 
@@ -168,10 +194,10 @@ Advanced users may replace this with a custom UID:GID mapping.
 ```text
 src/        source code
 docker/     Dockerfile and Docker Compose configuration
-docs/       domain vision and implementation contracts
+docs/       domain vision, roadmap, and implementation contracts
 ```
 
-Documentation contracts are located in `docs/`.
+Documentation contracts and governance documents are located in `docs/`.
 
 ---
 
