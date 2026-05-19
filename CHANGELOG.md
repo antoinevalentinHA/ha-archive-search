@@ -4,6 +4,164 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [0.4.0] — 2026-05-19
+
+Compact protocol formalization release.
+
+This release transforms the compact engine stdout format from an implicit
+implementation detail into a formally versioned and validated protocol.
+
+The project now defines:
+- an explicit compact stream contract;
+- in-stream protocol versioning;
+- compatibility expectations for consumers;
+- drift detection and validation tooling;
+- renderer-level golden validation.
+
+The compact format remains:
+- human-readable;
+- grepable;
+- shell-friendly;
+- dependency-light;
+- infrastructure-oriented.
+
+No search semantics were modified.
+
+### Compact protocol contract
+
+#### Formal compact stream specification
+
+- `docs/contrat_moteur_cli.md`:
+  compact output formally specified as protocol `v1`.
+
+The contract now defines:
+- compact hit line grammar;
+- footer grammar;
+- timeout and truncation variants;
+- stream structure;
+- stability guarantees;
+- consumer obligations;
+- breaking-change policy.
+
+The compact stream marker is specified as:
+
+`# ha-archive-search compact v1`
+
+#### Correctness fixes in the specification
+
+The contract now correctly documents:
+- truncated footer wording:
+  `out of at least N`
+- timeout footer semantics;
+- parser best-effort compatibility expectations.
+
+### In-stream format versioning
+
+#### Engine marker emission
+
+- `engine.py`:
+  compact mode now emits an explicit protocol marker as the first line
+  of every compact stream:
+
+`# ha-archive-search compact v1`
+
+The marker is emitted:
+- only in compact mode;
+- before all result lines;
+- before footer emission.
+
+Context mode intentionally remains outside the compact protocol contract.
+
+#### Webapp protocol consumption
+
+- `webapp.py`:
+  `parse_compact_output()` now explicitly consumes and validates
+  the compact protocol marker.
+
+Parser behaviors:
+- `v1`:
+  accepted silently.
+- future versions (`v2+`):
+  warning logged, best-effort parsing retained.
+- missing marker:
+  warning logged, legacy compatibility retained.
+- malformed marker:
+  warning logged, best-effort parsing retained.
+
+The webapp remains intentionally non-authoritative:
+- no semantic interpretation;
+- no ranking;
+- no inference;
+- no historical correlation.
+
+### Validation
+
+#### Engine contract tests
+
+- `tests/test_engine_compact_contract.py`:
+  extended with protocol marker validation.
+
+Validated behaviors include:
+- compact marker emission;
+- marker ordering;
+- context-mode exclusion;
+- compact line grammar stability;
+- footer compatibility.
+
+#### Renderer golden tests
+
+- `tests/test_renderer_golden.py`:
+  added stable renderer-level validation for:
+  - structured Markdown export;
+  - nominal HTML rendering.
+
+The renderer validation intentionally avoids full-page HTML snapshot locking.
+Only stable semantic rendering fragments are validated.
+
+#### Doctrine drift detection
+
+- `scripts/check_doctrine.py`:
+  doctrinal drift detection introduced.
+
+- `.pre-commit-config.yaml`:
+  doctrine validation integrated into local workflows.
+
+- `.github/workflows/doctrine.yml`:
+  doctrine validation integrated into CI.
+
+The doctrine guard validates prohibited doctrinal regressions in:
+- contracts;
+- roadmap;
+- domain vision documents.
+
+### Validation status
+
+Validated through:
+- local test suite;
+- renderer golden tests;
+- parser compatibility tests;
+- doctrine CI validation;
+- compact legacy compatibility parsing.
+
+### Invariants preserved
+
+- Search semantics unchanged.
+- Engine authority preserved.
+- No indexing introduced.
+- No database introduced.
+- No JSON protocol introduced.
+- Context mode unchanged.
+- No additional runtime dependency introduced.
+
+The system intentionally remains:
+- filesystem-based;
+- infrastructure-side;
+- protocol-light;
+- audit-oriented;
+- non-realtime.
+
+---
+
 ## [0.3.2] — 2026-05-19
 
 Infrastructure hardening release.
