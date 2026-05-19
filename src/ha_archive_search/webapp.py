@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -21,6 +22,13 @@ TIMEOUT_SECONDS = int(os.environ.get("HA_SEARCH_TIMEOUT", "15"))
 MAX_QUERY_LEN = int(os.environ.get("HA_SEARCH_MAX_QUERY_LEN", "200"))
 
 app = Flask(__name__)
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+
+logger = logging.getLogger(APP_NAME)
 
 _search_lock = threading.Lock()
 
@@ -482,12 +490,27 @@ def run_search_cli(
             error = result.stderr.strip() or f"Engine returned exit code {result.returncode}."
             return result, error, 502
 
+        logger.info(
+            "search_completed query=%r returncode=%s stdout_bytes=%s",
+            query,
+            result.returncode,
+            len(result.stdout),
+        )
         return result, "", 200
 
     except subprocess.TimeoutExpired:
+        logger.warning(
+            "search_timeout query=%r timeout_seconds=%s",
+            query,
+            TIMEOUT_SECONDS,
+        )
         return None, f"Search too long (>{TIMEOUT_SECONDS} s).", 504
 
     except Exception:
+        logger.exception(
+            "search_internal_error query=%r",
+            query,
+        )
         return None, "Internal error during search.", 500
 
     finally:
@@ -510,7 +533,6 @@ def parse_compact_output(output: str) -> ParsedResults:
 
     for raw_line in output.splitlines():
         line = raw_line.rstrip("\n")
-
         candidate = _try_match_footer(line)
         if candidate is not None:
             summary = candidate
@@ -543,6 +565,16 @@ def parse_compact_output(output: str) -> ParsedResults:
         for ver, files in versions_acc.items()
     )
 
+    if summary is None:
+        for raw_line in output.splitlines():
+            line = raw_line.rstrip("\n")
+    
+            if "duration" in line:
+                logger.warning(
+                    "parser_unrecognized_footer line=%r",
+                    line,
+                )
+                break
     return ParsedResults(versions=versions_typed, summary=summary)
 
 
