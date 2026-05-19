@@ -34,7 +34,7 @@ Deterministic Markdown export suitable for audits, sharing, and AI-assisted revi
 
 Extended export with surrounding configuration context, optimised for AI-assisted workflows and deep inspection.
 
-![Context Markdown export](docs/screenshots/context-export.png)
+![Context Markdown export](docs/screenshots/markdown-context-export.png)
 
 ---
 
