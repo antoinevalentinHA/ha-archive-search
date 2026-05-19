@@ -4,6 +4,109 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [0.3.2] — 2026-05-19
+
+Infrastructure hardening release.
+
+This release focuses on operational maturity and doctrinal consolidation.
+No engine behavior or compact output contract was modified.
+
+### Runtime maturity
+
+#### Docker health monitoring
+
+- `docker/Dockerfile`:
+  native Docker `HEALTHCHECK` added against `/health`.
+  - 30 s interval
+  - Python stdlib only (`urllib.request`)
+  - no additional runtime dependency (`curl`, `wget`, etc.)
+
+Container runtime now exposes native Docker health state:
+- `healthy`
+- `unhealthy`
+
+Validated on Synology DSM deployment.
+
+#### Structured runtime logging
+
+- `webapp.py`:
+  introduced structured runtime logging using Python stdlib `logging`.
+
+Runtime events now logged:
+- `search_completed`
+- `search_timeout`
+- `search_internal_error`
+- `parser_unrecognized_footer`
+
+The parser now explicitly logs compact footer drift while preserving
+non-failing parsing semantics (`summary=None`).
+
+#### CI hardening
+
+- GitHub Actions workflow upgraded from single-runtime validation
+  to matrix validation:
+  - Python 3.11
+  - Python 3.12
+  - Python 3.13
+
+### Governance & doctrine
+
+#### Version sourcing
+
+- package version sourcing now centralized through
+  `ha_archive_search._version`.
+
+#### Roadmap consolidation
+
+- added `docs/roadmap.md`:
+  consolidated roadmap for releases `v0.3.2` → `v0.6.0`.
+
+Roadmap formalizes:
+- compact format contracts;
+- machine-oriented exports;
+- configuration archaeology direction;
+- doctrinal non-goals.
+
+#### Domain vision alignment
+
+- `docs/vision_domaine.md` aligned with the roadmap doctrine:
+  - positioning clarified;
+  - layered architecture formalized;
+  - distinction between operational search and future inferential archaeology layers documented.
+
+### Validation
+
+Validated on:
+- local editable installs;
+- GitHub Actions CI;
+- Docker runtime;
+- Synology DSM deployment;
+- real Home Assistant archived corpora.
+
+Validated runtime behaviors include:
+- nominal compact parsing;
+- truncated footer rendering;
+- Markdown export generation;
+- parser drift logging;
+- Docker health probing.
+
+### Invariants preserved
+
+- `engine.py`: unchanged.
+- Compact output format: unchanged.
+- Search semantics: unchanged.
+- No additional runtime dependency introduced.
+
+The project intentionally remains:
+- infrastructure-side;
+- filesystem-based;
+- dependency-light;
+- non-indexed;
+- non-cloud;
+- non-realtime.
+
+---
+
 ## [0.3.1] - 2026-05-18
 
 ### Fixed
