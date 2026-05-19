@@ -11,7 +11,7 @@ This document is the long-term steering reference for `ha-archive-search`. It is
 
 ## 1. Vision
 
-`ha-archive-search` is an infrastructure-side configuration archaeology toolkit for long-lived Home Assistant systems.
+`ha-archive-search` is an infrastructure-side search, inspection and export toolkit for extracted Home Assistant configuration corpora.
 
 A Home Assistant instance evolves over years. Configuration files mutate. Entities appear, get renamed, disappear. Automations drift. Helpers proliferate. Regressions are difficult to retrace, often discovered weeks after their introduction. Real-time tooling cannot answer questions such as:
 
@@ -21,9 +21,11 @@ A Home Assistant instance evolves over years. Configuration files mutate. Entiti
 - how stable is this part of the system over the last six months?
 - which files have changed the most across versions?
 
-The Home Assistant ecosystem provides extensive tooling for the present state of a system: dashboards, automation engines, monitoring, alerting, real-time control. It provides comparatively little for the system's history. `ha-archive-search` addresses this asymmetry.
+The Home Assistant ecosystem provides extensive tooling for the present state of a system: dashboards, automation engines, monitoring, alerting, real-time control. It provides comparatively little for infrastructure-side inspection of the system's configuration history. `ha-archive-search` addresses this asymmetry.
 
 The project operates on archives produced and retained on external infrastructure (typically a NAS). It is decoupled from Home Assistant runtime concerns: it does not run inside Home Assistant, does not depend on its Python API, and cannot influence its operation. The archive corpus is the source of truth; the project derives information from it without ever mutating it.
+
+Configuration archaeology — understanding the longitudinal evolution of a system across versions — is a planned capability (v0.6.0) that builds on this foundation. It is not the current identity of the project.
 
 ---
 
@@ -31,11 +33,11 @@ The project operates on archives produced and retained on external infrastructur
 
 Home Assistant has a rich ecosystem of real-time tools: dashboards, automations, monitoring, alerting.
 
-`ha-archive-search` addresses an orthogonal problem: long-term memory of the system itself.
+`ha-archive-search` addresses an orthogonal problem: infrastructure-side inspection, offline configuration analysis, and audit-oriented export of extracted snapshot corpora.
 
-This section is not marketing. It is a discipline of scope. Any feature proposal that gravitates toward real-time monitoring, runtime control, live dashboarding, or operational automation is by definition outside the project's purpose, regardless of its technical merit. The project's value comes from its narrow focus on historical understanding.
+This section is not marketing. It is a discipline of scope. Any feature proposal that gravitates toward real-time monitoring, runtime control, live dashboarding, or operational automation is by definition outside the project's purpose, regardless of its technical merit. The project's value comes from its narrow focus on configuration inspection and offline analysis.
 
-The market for real-time Home Assistant tooling is saturated. The market for long-term memory of Home Assistant systems is structurally underserved. The project's relevance derives from positioning, not from technical innovation alone.
+The market for real-time Home Assistant tooling is saturated. The market for infrastructure-side configuration inspection, offline analysis, and audit-oriented export is structurally underserved. The project's relevance derives from this positioning, not from technical innovation alone.
 
 ---
 
@@ -291,7 +293,7 @@ Implemented:
 
 **Value.**
 
-- The project realizes its distinctive positioning: configuration archaeology of long-lived Home Assistant systems.
+- The project realizes a distinctive capability: configuration archaeology of long-lived Home Assistant systems.
 - A category of questions previously requiring manual cross-referencing across archive versions becomes answerable in the tool.
 - The fact/inference discipline produces output that can be safely cited in audit contexts, because its epistemic status is explicit.
 
@@ -448,3 +450,4 @@ This document is the project's governance reference. Three rules apply.
 | Date | Version | Change |
 |---|---|---|
 | 2026-05-19 | 0.1 | Initial consolidation. Synthesis of v0.3.0 audit, v0.3.1 audit, and roadmap deliberation cycle. |
+| 2026-05-19 | 0.2 | §1 and §2 repositioning: search/inspection/export as current identity; archaeology as planned v0.6.0 capability. |
