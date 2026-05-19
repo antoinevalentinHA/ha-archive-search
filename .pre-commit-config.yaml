@@ -1,0 +1,10 @@
+repos:
+  - repo: local
+    hooks:
+      - id: doctrine-drift-check
+        name: doctrine drift check
+        description: Reject v0.2.x doctrinal phrases reintroduced in docs/.
+        entry: python scripts/check_doctrine.py
+        language: system
+        files: ^docs/.*\.md$
+        pass_filenames: false
