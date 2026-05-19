@@ -253,17 +253,71 @@ results truncated: 200 displayed out of 1247  •  duration 0.32 s
 
 ### Compact mode
 
-Fixed format: `[version] relative_path:line: content`
+Compact mode is the primary machine- and webapp-consumable output. Its format is governed by a stability contract (see *Format stability and versioning* below) and is opposable: any change to the wording, separator, token order, or pluralization rules of this section is a breaking change versioned in `CHANGELOG.md`.
+
+#### Stream layout
+
+A compact-mode output stream consists of, in order:
+
+1. A format version marker line (single line, see *Format version marker* below).
+2. Zero or more hit lines (one per match).
+3. A mandatory footer block (separator line + status line).
+
+The version marker is always emitted. The footer is always emitted, even when zero hits are produced. Between these, hit lines are emitted in the order returned by the search backend; no sorting is applied at the engine level.
+
+#### Hit line grammar
+
+Each hit line follows this structure (informal grammar — see *Examples* for canonical forms):
+
+```text
+"[" <version> "]" SP <file> ":" <line_number> ":" SP <content>
+```
+
+Where:
+
+- `<version>` is the version directory name (no surrounding whitespace, no escaping of brackets).
+- `<file>` is the path **relative** to the version root, never absolute. Path separators are `/` regardless of host operating system.
+- `<line_number>` is a decimal integer (no leading zero except for `0` itself, no sign).
+- `<content>` is the matched line **verbatim** from the source file, **including any leading or trailing whitespace**. No trimming, no escaping, no normalization is applied by the engine.
+- `SP` is a single ASCII space (0x20).
+
+Cardinality rules:
+
+- One hit per line. Hit lines do not span multiple output lines.
+- If the source file contains a line with embedded `\n`, the engine treats each physical line of the file as a separate candidate hit. Multi-line matching is not in scope.
+
+Parsing rules for consumers:
+
+- A consumer parsing the structure `[<version>] <file>:<line_number>: <content>` should match the **first** `:<line_number>:` pattern after the `]` boundary, not subsequent ones. The `<content>` field may itself contain `:<digits>:` substrings (e.g. YAML values containing time literals); these belong to `<content>`, not to the structural separator.
+- A consumer should not assume any character class restriction on `<file>` beyond what filesystem rules allow. In particular, `<file>` may contain spaces.
+
+#### Examples (canonical)
 
 ```text
 [2026-05-08_08-39_HomeAssistant_v2024.5_abc123] automations/heating/control.yaml:42: condition: state sensor.temperature_outdoor
 [2026-05-08_08-39_HomeAssistant_v2024.5_abc123] automations/heating/control.yaml:78:   - sensor.temperature_outdoor
-[2026-04-15_18-12_HomeAssistant_v2024.4]        automations/heating/control.yaml:42: condition: state sensor.temperature_outdoor
+[2026-04-15_18-12_HomeAssistant_v2024.4] automations/heating/control.yaml:42: condition: state sensor.temperature_outdoor
 ```
 
-- Path **relative** to the version root, never absolute.
-- Version in brackets at line start (grep-able, awk-able).
-- `:` after line number (editor-compatible: `vim path:42`).
+Note: the apparent alignment of brackets visible in earlier versions of this contract was a TTY-rendering artifact and is **not** part of the format. The engine does not pad version names.
+
+#### Format version marker
+
+The first line of every compact-mode output stream is the format version marker:
+
+```text
+# ha-archive-search compact v1
+```
+
+This line is a structural element, not a comment in the source-file sense. Consumers must read it before any hit line and treat it as authoritative:
+
+- A consumer recognizing `v1` proceeds with the v1 contract defined in this section.
+- A consumer recognizing a newer version (e.g. `v2`) should **log a warning and attempt best-effort parsing under the v1 contract**, then continue. It must not refuse the output outright.
+- A consumer recognizing an older or malformed marker should log a warning and treat the stream as v1.
+
+Rationale: a hard refusal on unknown markers couples consumer upgrade cadence to engine upgrade cadence. The chosen policy preserves operational continuity at the cost of a warning trail. The compact stream remains human-readable in all cases.
+
+The marker is emitted unconditionally. There is no opt-in flag. Stdout redirection, TTY detection, and color control do not affect its presence.
 
 ### Context mode
 
@@ -290,32 +344,113 @@ Fixed format: `[version] relative_path:line: content`
 - Match line prefixed with `> ` (one character + space, clean copy/paste).
 - Line numbers right-aligned on 4 digits.
 
+Context mode is intended for human reading and ad-hoc inspection. It is **not** covered by the format stability contract and is not opposable in the same way as compact mode. Consumers requiring stable structured output must use compact mode.
+
 ### Mandatory footer
 
-Always present, even on 0 results.
+Always present, even on 0 results. Emitted in all three modes (compact and context). The footer consists of a separator line (`─` × 59) followed by a single status line.
+
+Three exclusive status line variants are defined:
+
+**Nominal** (search completed normally, counts are exact):
 
 ```text
 ───────────────────────────────────────────────────────────
 3 results across 2 versions  •  duration 0.18 s
 ```
 
-```text
-───────────────────────────────────────────────────────────
-0 results across 1 version  •  duration 0.04 s
-```
+**Truncated** (search hit `--max-results`, counts are partial, total is minored):
 
 ```text
 ───────────────────────────────────────────────────────────
-results truncated: 200 displayed out of 1247  •  duration 0.32 s
+results truncated: 200 displayed out of at least 1247  •  duration 0.32 s
 ```
 
-The footer distinguishes *no match* from *silently failing engine*.
+**Timeout** (search hit `--timeout`, counts are partial and not guaranteed):
+
+```text
+───────────────────────────────────────────────────────────
+query timeout: 50 partial results (not guaranteed) across 2 versions  •  duration 30.00 s
+```
+
+#### Status line grammar
+
+Informal grammar for each variant:
+
+```text
+nominal   ::= <count> SP ("result"|"results") SP "across" SP <count> SP ("version"|"versions") "  •  duration " <duration> " s"
+truncated ::= "results truncated: " <count> " displayed out of at least " <count> "  •  duration " <duration> " s"
+timeout   ::= "query timeout: " <count> " partial " ("result"|"results") " (not guaranteed) across " <count> SP ("version"|"versions") "  •  duration " <duration> " s"
+```
+
+Where:
+
+- `<count>` is a decimal integer (zero permitted in the nominal form: `0 results across 1 version  •  duration 0.04 s`).
+- `<duration>` is a decimal number formatted with two fractional digits (`{:.2f}` in Python notation). Locale-dependent decimal separator is not produced by the engine; consumers tolerating `,` instead of `.` do so as a defensive measure, not as a contractual obligation.
+- `•` is the U+2022 BULLET character. The separator surrounding it is two ASCII spaces on each side: `SP SP "•" SP SP`.
+- Pluralization is conditional on numeric value: `1 result` / `2 results`, `1 version` / `2 versions`. The `truncated` variant does not include a versions field by design and does not vary on pluralization there.
+
+#### Rationale
+
+The footer distinguishes *no match* (nominal with `0 results`) from *silently failing engine* (no footer at all). The three status line variants distinguish *complete and exact results* from *partial results due to a known bound*. A consumer is expected to surface the status to its users when it is non-nominal: presenting truncated or timeout counts as if they were nominal counts misrepresents engine output and is contractually wrong.
 
 ### Color
 
 - `stdout` is a TTY → colored output.
 - `stdout` is redirected (file, pipe) → monochrome output.
 - Automatic detection via `sys.stdout.isatty()`. No user flag.
+
+Color is applied only to hit lines and version brackets. The format version marker, separators, and footer status lines are emitted without color codes in all cases.
+
+---
+
+## Format stability and versioning
+
+The compact output format (version marker, hit line grammar, footer grammar) defined in *Output format → Compact mode* and *Output format → Mandatory footer* constitutes a **stability contract**.
+
+### Stability guarantees
+
+- The compact stream is versioned. The current version is `v1`.
+- Any change to the wording, token order, separator, or pluralization rules of the compact format is a breaking change. Breaking changes require:
+  - a version bump (`v1` → `v2`);
+  - a `CHANGELOG.md` entry describing the change and its migration path;
+  - coordinated updates to all in-tree consumers (notably the webapp parser).
+- Cosmetic changes that preserve the grammar (e.g. internal refactoring of `format_compact()` that produces byte-identical output) do not require a version bump and are not breaking.
+
+### Non-breaking extensions
+
+The following changes are non-breaking and may occur within `v1`:
+
+- Adding new pluralization edge cases that do not affect existing canonical examples.
+- Extending the documentation of the contract (this file) for clarity.
+- Adjusting non-contractual output (context mode, error messages on stderr).
+
+### Breaking changes — exit policy
+
+If the compact format must evolve in a breaking way:
+
+1. The version marker is bumped (`v2`, `v3`, ...).
+2. The old version's grammar is preserved in `CHANGELOG.md` under the release that introduced the bump, marked as "legacy".
+3. The webapp parser is updated to recognize both old and new markers for one release cycle, then drops the old.
+
+### Out-of-scope changes
+
+The following are **not** governed by this contract:
+
+- Context mode output. Context mode is intentionally not opposable; consumers requiring stability must use compact mode.
+- Stderr output (errors, warnings, usage messages). Stderr is operational, not contractual.
+- Exit codes (governed by *Exit codes* section below, with its own stability rules).
+- Behavior under invalid CLI invocation (governed by *Error behaviors*).
+
+### Consumer obligations
+
+A consumer of the compact format commits to:
+
+- Reading the version marker before any hit line.
+- Treating unknown markers as a warning condition, not a fatal error (see *Format version marker* above).
+- Not silently re-interpreting truncated or timeout status lines as nominal.
+
+The webapp is the canonical reference consumer. Its parser (`webapp.py`) and its golden tests (`tests/`) define the operational interpretation of this contract.
 
 ---
 
