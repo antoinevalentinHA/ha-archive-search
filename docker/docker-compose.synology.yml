@@ -28,6 +28,7 @@ services:
       HA_SEARCH_VERSIONS_ROOT: /versions
       HA_SEARCH_CLI: /usr/local/bin/ha-archive-search
       HA_SEARCH_TIMEOUT: "60"
+      HA_SEARCH_DOCS_DIR: "00_documentation_arsenal"
       HA_SEARCH_MAX_QUERY_LEN: "200"
 
     volumes:
