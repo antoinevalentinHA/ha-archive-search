@@ -99,7 +99,7 @@ The project does not require write access to the archive corpus.
 | `HA_SEARCH_VERSIONS_ROOT` | `/versions`        |
 | `HA_SEARCH_CLI`           | `/app/engine.py`   |
 | `HA_SEARCH_TIMEOUT`       | `15`               |
-| `HA_SEARCH_MAX_QUERY_LEN` | `200`              |
+| `HA_SEARCH_MAX_QUERY_LEN` | `1000` (raised from 200 in v0.5.0 to accommodate boolean queries) |
 
 ### Port
 
@@ -133,7 +133,7 @@ The host firewall must allow port `8099` only from LAN and VPN.
 |-----------|--------|------|
 | `/`       | `GET`  | Empty search form |
 | `/search` | `POST` | Search execution + result display |
-| `/export` | `POST` | Search execution + Markdown download |
+| `/export` | `POST` | Search execution + download in selected format (`md` or `jsonl`) |
 | `/health` | `GET`  | Minimal service status (JSON) |
 
 No `/api/*` route in v1. No redirect-after-POST. Results from `/search` are rendered in the same response as the POST.
@@ -158,20 +158,51 @@ The two `*_exists` fields allow detecting a missing mount without opening a shel
 
 ### Exposed fields
 
-| Field          | Type     | Default | Server validation               |
-|----------------|----------|---------|---------------------------------|
-| `query`        | text     | —       | non-empty, stripped, max 200 chars |
-| `context`      | checkbox | off     | boolean                         |
-| `latest`       | checkbox | off     | boolean                         |
-| `exclude_docs` | checkbox | off     | boolean                         |
-| `docs_only`    | checkbox | off     | boolean                         |
+| Field          | Type     | Default   | Server validation                                |
+|----------------|----------|-----------|--------------------------------------------------|
+| `query`        | text     | —         | non-empty, stripped, max 1000 chars (see B.4)    |
+| `mode`         | select   | `compact` | one of `compact`, `boolean`                      |
+| `context`      | checkbox | off       | boolean                                          |
+| `latest`       | checkbox | off       | boolean                                          |
+| `exclude_docs` | checkbox | off       | boolean                                          |
+| `docs_only`    | checkbox | off       | boolean                                          |
+| `version_range_from` | text | —         | optional, opaque string (see *Filter fields*)    |
+| `version_range_to`   | text | —         | optional, opaque string (see *Filter fields*)    |
+| `last_n`       | text     | —         | optional, positive integer ≤ 1000                |
+| `date_prefix`  | text     | —         | optional, non-empty string ≤ 64 chars            |
+| `format`       | select   | `md`      | one of `md`, `jsonl` (applies to `/export` only) |
+
+### Mode field
+
+- `compact` (default): the engine receives the `query` as a single-term substring search. The mono-term doctrine of `contrat_moteur_cli.md` applies. Boolean operators in the query string are treated as literal substrings, not as operators.
+- `boolean`: the `query` is parsed according to `contrat_search_grammar.md` v1. The webapp performs the parse, validation, decomposition into per-leaf engine calls, and set algebra. Engine invocations remain mono-term.
+
+### Filter fields
+
+Filters are governed by `contrat_filtres.md` v1. The form exposes the three filter forms as separate fields for ergonomic reasons (HTML forms do not gracefully express polymorphic JSON), but the **mutual exclusion rule applies**: at most one of `version_range_*`, `last_n`, `date_prefix` may carry a non-empty value. Submitting two or more populated filter fields produces HTTP 400 with `error_type = conflicting_filters`.
+
+The two `version_range_*` fields are treated as a single filter: if either is populated, both must be populated. Submitting only one of the two produces HTTP 400 with `error_type = invalid_range`.
+
+The webapp translates the form fields into the canonical filter representation (`contrat_filtres.md` §6) before invoking the engine. The canonical representation is what appears in the JSONL header (`query.filters`) when `format=jsonl`.
+
+### Format field
+
+Applies to `/export` only. Ignored for `/search` (which always renders HTML). Values:
+
+- `md` (default): Markdown export per `### Markdown format` above.
+- `jsonl`: JSONL export per `### JSONL format` above and `contrat_machine_export.md`.
 
 ### Constraints
 
 - `exclude_docs` and `docs_only` are mutually exclusive → reject 400 if both are checked.
+- At most one of `version_range`, `last_n`, `date_prefix` may be populated → reject 400 if multiple are populated.
+- `version_range_from` and `version_range_to` must both be populated together → reject 400 if only one is populated.
+- `version_range_from ≤ version_range_to` lexicographically → reject 400 with `invalid_range`.
+- In `boolean` mode, the parse and validation rules of `contrat_search_grammar.md` apply → reject 400 with the corresponding error category.
+- In `boolean` mode, the query size limits of `contrat_search_grammar.md` §6.5 apply.
 - HTML5 validation (`required`, `maxlength`) improves UX but never constitutes a security boundary. Server-side validation is the authority.
 
-The same fields and constraints apply to both `/search` and `/export`.
+The same fields and constraints apply to both `/search` and `/export`, except that the `format` field is honored only by `/export`.
 
 ---
 
@@ -204,6 +235,31 @@ The `/search` and `/export` routes share strictly the same invocation mode: same
 
 ---
 
+### Validator consumption
+
+In v0.5.0, the webapp consumes three external validators:
+
+| Validator | Contract | Role |
+|---|---|---|
+| Boolean grammar parser | `contrat_search_grammar.md` | parses `query` in `boolean` mode, produces a normalized AST, returns structured errors |
+| Filter validator | `contrat_filtres.md` | validates the filter form fields, produces the canonical filter representation, returns structured errors |
+| Mono-term passthrough | `contrat_moteur_cli.md` | accepts `query` in `compact` mode as a single-term string, no parse step |
+
+The webapp **does not re-implement** any of these. It imports the validators as library functions and surfaces their structured errors directly. A validator returning an error produces HTTP 400 with the error category and message from the corresponding contract's `§ Error reporting` section.
+
+The order of validation is fixed:
+
+1. form-level constraints (non-empty `query`, mutex `exclude_docs`/`docs_only`, format value, etc.);
+2. filter validation (`contrat_filtres.md` §8);
+3. query validation (boolean grammar in `boolean` mode, no-op in `compact` mode);
+4. engine invocation(s).
+
+A failure at step 1, 2, or 3 short-circuits the remaining steps. The error response identifies which step failed.
+
+The validators are stateless and deterministic. Multiple concurrent requests share the validator code paths without coordination; this is consistent with the single-worker Flask deployment, but the design does not require it.
+
+---
+
 ## `/export` route
 
 ### Role
@@ -223,6 +279,19 @@ Encapsulate the exact CLI engine stdout in a minimal downloadable Markdown docum
 The webapp performs structural parsing of the compact engine stdout for presentation only. It does not reinterpret search results, recompute matches, infer business meaning, rank, filter, or enrich the engine output.
 
 ### Output format
+
+`/export` emits one of two formats, selected by the `format` form parameter:
+
+| `format` | Output | Reference contract |
+|---|---|---|
+| `md` (default) | Structured Markdown for human reading | this section |
+| `jsonl` | JSON Lines machine-oriented stream | `contrat_machine_export.md` v0.3 |
+
+The default is `md` to preserve backward compatibility with existing `/export` consumers. A request with no `format` parameter, or with `format=md`, produces Markdown as before. A request with `format=jsonl` produces JSONL.
+
+The two formats are alternatives, not complementary outputs. A single request produces exactly one format.
+
+#### Markdown format (`format=md`)
 
 Structured Markdown derived from the engine compact stdout via `parse_compact_output()`.
 
@@ -244,25 +313,28 @@ All version names, paths and hit contents are wrapped in adaptive inline code fe
 
 The hit content is **preserved without semantic transformation**: the substring captured by `COMPACT_LINE_RE` is inserted as-is into the rendered output, with adaptive Markdown escaping applied at the encapsulation boundary only. No trimming, no case normalization, no whitespace folding, no semantic enrichment. The rendered Markdown is not byte-equivalent to the engine stdout (encapsulation adds backticks and padding), but the textual payload of each hit is identical.
 
+#### JSONL format (`format=jsonl`)
+
+JSONL output is governed by `contrat_machine_export.md` v0.3. The webapp acts as a renderer in the sense of `roadmap.md` §4: it consumes the typed `ParsedResults` model and serializes it according to the format contract. It does not invent fields, does not enrich content, does not reinterpret.
+
+The header line emitted by the webapp populates `query.mode` according to the search mode actually used:
+
+- `query.mode = "compact"` when the request used a single-term query;
+- `query.mode = "boolean"` when the request used the boolean grammar.
+
+`query.grammar_version` is set to `"v1"` for boolean queries and `null` for compact queries. `query.text` carries the canonical form of the query (per `contrat_search_grammar.md` §7.3 in boolean mode, or identical to `text_raw` in compact mode per `contrat_machine_export.md` §6). `query.text_raw` carries the user's verbatim input.
+
+`query.filters` carries the canonical filter form (`contrat_filtres.md` §6), with at most one filter non-null per request.
+
+Error policy follows `contrat_machine_export.md` §10: on engine failure or filter validation failure, no JSONL is emitted. The HTTP response is `4xx` or `5xx` with an HTML or JSON error body, never partial JSONL.
+
+Content-Type and Content-Disposition headers for the JSONL format follow the same attachment pattern as Markdown:
+
+
 ### File naming
 
 Format:
 
-```text
-ha_archive_search_<slug>_<YYYY-MM-DD_HH-MM>.md
-```
-
-Slugification rule for `<query>`:
-
-- convert to lowercase;
-- allowed characters: `[a-z0-9_-]`;
-- any other character replaced by `_`;
-- consecutive `_` compressed;
-- leading and trailing `_` stripped;
-- hard limit: 64 characters maximum;
-- if slug is empty after cleaning: `query`.
-
-The slug is ASCII-only by construction.
 
 ### HTTP headers
 
@@ -302,7 +374,9 @@ The CLI engine disables ANSI coloring when `stdout` is not a TTY (`sys.stdout.is
 
 The CLI engine contract lists among its non-goals: "structured Markdown export". This non-goal applies to the **engine** — the engine never emits structured Markdown.
 
-The webapp Markdown export, since v0.3.0, is structured. The structuring is performed by the **presentation layer**, by parsing the engine's compact stdout via `parse_compact_output()`. The parser produces a typed immutable model (`ParsedResults`) consumed by both the HTML and Markdown renderers. No structured output format is required from the engine.
+The webapp Markdown export, since v0.3.0, is structured. The structuring is performed by the **presentation layer**, by parsing the engine's compact stdout via `parse_compact_output()`. The parser produces a typed immutable model (`ParsedResults`) consumed by the HTML, Markdown, and (since v0.5.0) JSONL renderers. No structured output format is required from the engine itself — the engine emits its compact format, the webapp parses it once, and the typed model fans out to multiple serialization formats.
+
+Note: the CLI engine *also* emits JSONL directly when invoked with `--output-format jsonl` (see `contrat_moteur_cli.md`, Patch A.2). This is not a contradiction of the non-goal above: the engine's JSONL output is a *direct* serialization at the engine level, not a structured Markdown export. The doctrine "engine never emits structured Markdown" stands. The CLI's JSONL emission and the webapp's JSONL emission produce streams conforming to the same contract (`contrat_machine_export.md`) but the two emission paths are independent.
 
 Renderer boundary:
 
@@ -365,7 +439,7 @@ No host `logs/` directory in v1. No application write to the host.
 
 - application authentication;
 - HTTPS;
-- public JSON API;
+- general-purpose REST API or public JSON API surface; the only structured machine-oriented output is `/export?format=jsonl`, which is governed by `contrat_machine_export.md` and is opt-in per request, not a service-wide API;
 - search history;
 - export history;
 - host storage of exports;
@@ -428,3 +502,23 @@ Amendment of the `/export` section, with broader internal model implications:
 - Renderer doctrine reformulated: structural aggregation (grouping, counting per file, footer extraction) is admitted; semantic or historical inference (classification, correlation, first-seen / last-seen, diff) remains forbidden.
 - v1 non-goal "structured export (by version / file / match)" removed.
 - "historical intelligence" remains explicitly out of scope.
+
+### v0.5.0
+
+Alignment with three new v0.5.0 contracts: `contrat_machine_export.md`, `contrat_search_grammar.md`, `contrat_filtres.md`.
+
+Changes:
+
+- `/export` accepts a `format` form parameter with values `md` (default, unchanged) and `jsonl` (new). The JSONL output is governed by `contrat_machine_export.md` v1.
+- Search form gains a `mode` field with values `compact` (default, single-term per the existing engine surface) and `boolean` (new, governed by `contrat_search_grammar.md` v1).
+- Search form gains three optional filter fields: `version_range_from`/`version_range_to`, `last_n`, `date_prefix`. At most one filter is active per request, per `contrat_filtres.md` v1.
+- `HA_SEARCH_MAX_QUERY_LEN` raised from 200 to 1000 to accommodate boolean queries.
+- The non-goal "public JSON API" is reformulated to make explicit that the only structured machine-oriented output is the opt-in `/export?format=jsonl`. No general-purpose REST surface is introduced.
+- Validation of boolean queries and filters is performed by external validators consumed by the webapp; no logic is duplicated.
+
+Invariants preserved:
+
+- Engine authority (the boolean grammar is decomposed by the webapp into mono-term engine calls; the engine itself is unchanged at this layer).
+- Read-only, no host filesystem writes.
+- Server-side validation is the authority.
+- `ParsedResults` remains the canonical intermediate model; the JSONL renderer joins HTML and Markdown as a third consumer.

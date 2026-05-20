@@ -51,6 +51,16 @@ Inherited from the parent contract. Restated here because they govern all techni
 
 ---
 
+### Mono-term scope
+
+The CLI engine accepts a single search term per invocation. Boolean composition (`AND`, `OR`, `NOT`, parentheses) is **not** part of the CLI surface and never will be in the v1 contract. Boolean queries are orchestrated exclusively by the webapp, which decomposes them into multiple mono-term engine invocations and composes the results client-side. See `contrat_search_grammar.md` §8.1.
+
+The same separation applies to version filters (`version_range`, `last_n`, `date_prefix`). These are pre-search filters orchestrated by the webapp; the CLI engine receives only the version selection it has always accepted (`--latest`, `--version`, `--all-versions`). See `contrat_filtres.md` §10.
+
+The CLI engine remains the single source of truth for substring matching against a single term in a single version scope. Composition lives elsewhere.
+
+---
+
 ## Search backend
 
 ### Doctrine
@@ -346,6 +356,24 @@ The marker is emitted unconditionally. There is no opt-in flag. Stdout redirecti
 
 Context mode is intended for human reading and ad-hoc inspection. It is **not** covered by the format stability contract and is not opposable in the same way as compact mode. Consumers requiring stable structured output must use compact mode.
 
+### JSONL output format
+
+JSONL output is selected by `--output-format jsonl` and is valid only in combination with `--mode compact` (see *Fixed options* above). It produces a machine-oriented stream conforming to `contrat_machine_export.md` v0.3 (format identifier `ha-archive-search-machine`, version `v1`).
+
+**Doctrinal note.** JSONL is an output format, not a search mode. The two are orthogonal: `--mode` selects how the engine renders matches (`compact` for one-line-per-match, `context` for surrounding-lines display), while `--output-format` selects the serialization envelope. The CLI exposes JSONL serialization only for compact-mode output because the multi-line representation required for context mode is deferred per `contrat_machine_export.md` §5 (single-line scope in v1).
+
+**Mono-term scope.** The CLI remains mono-term even when emitting JSONL. A consumer invoking `engine.py --query foo --output-format jsonl` receives a JSONL stream representing the results of the mono-term search for `foo`. Boolean composition is unavailable at the CLI surface; it is governed by `contrat_search_grammar.md` and orchestrated by the webapp.
+
+Concretely, when the CLI emits JSONL:
+
+- the header carries `query.mode = "compact"` (never `"boolean"`);
+- the header carries `query.grammar_version = null`;
+- the header carries `query.text == query.text_raw` (per `contrat_machine_export.md` §6, compact mode invariant);
+- the header `query.filters` exposes the existing version-selection state (`--latest`, `--version`, `--all-versions`) translated into the canonical filter form of `contrat_filtres.md` §6, with at most one filter non-null.
+
+Stream shape:
+
+
 ### Mandatory footer
 
 Always present, even on 0 results. Emitted in all three modes (compact and context). The footer consists of a separator line (`─` × 59) followed by a single status line.
@@ -478,11 +506,12 @@ engine.py --query <text> [version options] [filter options] [output options]
 
 # Search
 --case-sensitive
---regex
+--regex                  DEPRECATED in v0.5.0, scheduled for removal in v0.6.0 (see A.3)
 
 # Output
---mode compact|context   default: compact
---context N              default: 5, ceiling: 50
+--mode compact|context           default: compact
+--output-format text|jsonl       default: text
+--context N                      default: 5, ceiling: 50 (context mode only)
 
 # Bounds
 --max-results N          default: 200, ceiling: 2000
@@ -496,8 +525,48 @@ engine.py --query <text> [version options] [filter options] [output options]
 | No docs flag          | documentation included |
 | `--mode` not specified | `compact` |
 | `--context` not specified | 5 lines (context mode only) |
-| `--case-sensitive` not specified | case-insensitive search |
+| `--case-sensitive` not specified | **case-sensitive search** (changed in v0.5.0, see *Default behavior changes* below) |
 | `--regex` not specified | literal text search |
+
+---
+
+### Deprecated flags
+
+**`--regex` — deprecated in v0.5.0, scheduled for removal in v0.6.0.**
+
+Rationale: the project doctrine (`roadmap.md` §3) excludes regex from the user-facing surface. The `--regex` flag was retained from an earlier design and is incompatible with the bounded-grammar direction taken in v0.5.0 (`contrat_search_grammar.md` §2).
+
+Behavior in v0.5.0:
+
+- `--regex` continues to work as before; no immediate functional change.
+- A warning is emitted on stderr when the flag is used:
+  ```text
+  [ha-archive-search] warning: --regex is deprecated and will be removed in v0.6.0. Use literal substring queries (the default) instead.
+  ```
+- The warning is not suppressible.
+
+Behavior in v0.6.0 (planned):
+
+- `--regex` is removed.
+- Invocation with `--regex` produces a usage error (exit code 1) with a message pointing to this contract entry.
+
+No regex-equivalent replacement is planned. The bounded boolean grammar (`contrat_search_grammar.md`) covers the operationally relevant cases that `--regex` was previously used for.
+
+---
+
+### Default behavior changes
+
+**v0.5.0 — case sensitivity default reversed.**
+
+Prior to v0.5.0, the CLI defaulted to case-insensitive search; `--case-sensitive` was required to opt into case-sensitive matching.
+
+From v0.5.0, the CLI defaults to case-sensitive search. To restore the previous behavior, pass an explicit case-insensitive flag.
+
+Rationale: alignment with the boolean grammar surface (`contrat_search_grammar.md` §3), where case-sensitive is the default for audit precision. Case-insensitive matching obscures legitimate distinctions in YAML entity names, Python identifiers, and configuration keys, which are the typical search targets in this project.
+
+Note: in v0.5.0, no `--case-insensitive` flag is introduced. A consumer requiring case-insensitive search must wait for that flag to be added in a subsequent release, or use a search term variant. This is intentional: the project lacks evidence of operational need for case-insensitive search; the flag will be added when that need is documented.
+
+---
 
 ### Exit codes
 
@@ -549,9 +618,12 @@ Design constraints validated for Phase 2 integration without breaking changes:
 - business logic decoupled from text formatting — the webapp consumes stdout without parsing terminal rendering;
 - CLI API preserved integrally — `subprocess` on the Flask side calls exactly the same flags.
 
+Evolutions delivered in v0.5.0 (compatible, non-breaking on the API surface):
+
+- `--output-format jsonl` for machine-oriented output, valid only with `--mode compact` (see *Output format → JSONL output format* and `contrat_machine_export.md`).
+
 Evolutions remaining compatible without breaking the API:
 
-- adding `--output-format text|json` flag (text remains default);
 - adding path filters (`--include-path`, `--exclude-path`);
 - pagination (`--offset N`).
 
