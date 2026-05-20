@@ -59,7 +59,7 @@ A v1 export is a UTF-8 text stream composed of:
 1. **One header line**, a JSON object with the following exact shape:
 
 ```json
-{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T14:32:11Z","corpus_root":"/path/to/corpus","query":{"text":"sensor.heating_temp","mode":"compact"}}
+{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T14:32:11Z","query":{"text":"sensor.heating_temp","text_raw":"sensor.heating_temp","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":null,"date_prefix":null}}}
 ```
 
    The header is mandatory. It is always the first line. A stream without a header is invalid.
@@ -122,14 +122,15 @@ Field ordering inside the JSON object is fixed in the order above. This is requi
 | `format` | string, literal `"ha-archive-search-machine"` | yes | format identity, distinguishes from any other JSONL stream |
 | `version` | string, literal `"v1"` in this contract | yes | format version, see §7 |
 | `emitted_at` | string, RFC 3339 UTC | yes | timestamp of emission, second precision, `Z` suffix |
-| `corpus_root` | string | yes | absolute path of the corpus that produced the stream |
 | `query` | object | yes | the query that produced the stream, see below |
 
 The `query` object has the following fixed shape:
 
 ```json
-{"text":"sensor.heating_temp","mode":"compact","filters":{"version_range":null,"last_n":null,"date_prefix":null}}
+{"text":"sensor.heating_temp","text_raw":"sensor.heating_temp","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":null,"date_prefix":null}}
 ```
+
+In compact mode, `text` and `text_raw` are byte-identical. No normalization, trimming, or canonicalization is applied.
 
 The `filters` sub-object exposes the v0.5.0 version-range filter surface. In v1, all three filter fields are present and may be `null`. The grammar of non-null values follows the engine CLI surface and is defined in `contrat_moteur_cli.md`.
 
@@ -190,7 +191,9 @@ A test in the v0.5.0 validation suite asserts byte-identity of two consecutive e
 
 ## 10. Error handling
 
-If the underlying engine fails (corpus missing, `rg` error, timeout), the renderer does **not** emit a partial JSONL stream. It emits a header, no match lines, and a footer with `match_count = 0` and an additional field convention to be settled before v0.5.0 release: either a top-level error stream or an HTTP-level error response carrying no body. Open question — see §13.
+If the underlying engine fails (corpus missing, `rg` error, timeout, validation failure), the renderer emits no JSONL stream at all. Error signaling occurs exclusively at the transport layer (HTTP status code or CLI exit code).
+
+A producer either emits a fully valid JSONL stream or emits no stream. Partial streams and mixed success/error payloads are forbidden.
 
 A renderer that has started emitting matches and then encounters a fatal error must still emit a valid footer. A truncated stream without footer is a contract violation on the producer side.
 
@@ -244,7 +247,7 @@ Non-doctrinal clarifications (typography, examples, cross-references) may be ame
 ## Appendix A — Full example stream
 
 ```jsonl
-{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T14:32:11Z","corpus_root":"/srv/ha-archive/corpus","query":{"text":"sensor.heating_temp","mode":"compact","filters":{"version_range":null,"last_n":12,"date_prefix":null}}}
+{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T14:32:11Z","query":{"text":"sensor.heating_temp","text_raw":"sensor.heating_temp","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":12,"date_prefix":null}}}
 {"type":"match","version":"2026-01-09_03-15_x","version_index":140,"file":"configuration.yaml","line_number":118,"content":"  - platform: template","match_span":null}
 {"type":"match","version":"2026-01-10_03-15_x","version_index":141,"file":"automations/heating.yaml","line_number":42,"content":"    entity_id: sensor.heating_temp","match_span":[15,34]}
 {"type":"match","version":"2026-01-11_03-15_x","version_index":142,"file":"automations/heating.yaml","line_number":42,"content":"    entity_id: sensor.heating_temp","match_span":[15,34]}
