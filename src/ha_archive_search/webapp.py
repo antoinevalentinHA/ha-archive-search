@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import threading
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -468,6 +469,95 @@ def build_markdown_export(query: str, options: dict[str, bool], stdout: str) -> 
     return "".join(parts)
 
 
+def render_jsonl_header(query: str, options: dict[str, bool]) -> str:
+    payload = {
+        "type": "header",
+        "format": "ha-archive-search-machine",
+        "version": "v1",
+        "emitted_at": now_timestamp(),
+        "query": {
+            "text": query,
+            "text_raw": query,
+            "mode": "compact",
+            "grammar_version": None,
+            "filters": {
+                "version_range": None,
+                "last_n": None,
+                "date_prefix": None,
+            },
+        },
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def render_jsonl_footer(parsed: ParsedResults) -> str:
+    summary = parsed.summary
+
+    match_count = sum(
+        len(file_result.hits)
+        for version in parsed.versions
+        for file_result in version.files
+    )
+
+    version_count = 0
+    truncated = False
+    elapsed_ms = 0
+
+    if summary is not None:
+        version_count = summary.versions or 0
+        truncated = summary.status == "truncated"
+
+        try:
+            elapsed_ms = int(round(float(summary.duration) * 1000))
+        except ValueError:
+            elapsed_ms = 0
+
+    file_paths: set[tuple[str, str]] = set()
+    for version in parsed.versions:
+        for file_result in version.files:
+            file_paths.add((version.version, file_result.path))
+
+    payload = {
+        "type": "footer",
+        "match_count": match_count,
+        "version_count": version_count,
+        "file_count": len(file_paths),
+        "truncated": truncated,
+        "elapsed_ms": elapsed_ms,
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def build_jsonl_export(query: str, options: dict[str, bool], stdout: str) -> str:
+    if options.get("context"):
+        raise ValueError("JSONL export is only supported for compact mode")
+
+    parsed = parse_compact_output(stdout)
+
+    lines: list[str] = [
+        render_jsonl_header(query, options),
+    ]
+
+    for version_index, version in enumerate(parsed.versions):
+        for file_result in version.files:
+            for hit in file_result.hits:
+                payload = {
+                    "type": "match",
+                    "version": version.version,
+                    "version_index": version_index,
+                    "file": file_result.path,
+                    "line_number": hit.line,
+                    "content": hit.content,
+                    "match_span": None,
+                }
+                lines.append(
+                    json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+                )
+
+    lines.append(render_jsonl_footer(parsed))
+    return "\n".join(lines) + "\n"
+
+
 def bool_from_form(name: str) -> bool:
     return request.form.get(name) == "on"
 
@@ -708,9 +798,29 @@ def export_markdown():
             **{k: bool(options.get(k, False)) for k in ("context", "latest", "all_versions", "exclude_docs", "docs_only")},
         ), 400
 
+    export_format = request.form.get("format", "md").strip().lower()
+    if export_format not in {"md", "jsonl"}:
+        return empty_template(query=query, output="", error="Invalid export format.", **options), 400
+
+    if export_format == "jsonl" and options.get("context"):
+        return empty_template(query=query, output="", error="JSONL export is only supported in compact mode.", **options), 400
+
     result, error, status_code = run_search_cli(query, options)
     if error:
         return empty_template(query=query, output="", error=error, **options), status_code
+
+    if export_format == "jsonl":
+        jsonl = build_jsonl_export(query, options, result.stdout)
+        filename = f"ha_archive_search_{slugify_query(query)}_{filename_timestamp()}.jsonl"
+
+        return Response(
+            jsonl,
+            status=200,
+            headers={
+                "Content-Type": "application/x-ndjson; charset=utf-8",
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
 
     markdown = build_markdown_export(query, options, result.stdout)
     filename = f"ha_archive_search_{slugify_query(query)}_{filename_timestamp()}.md"
