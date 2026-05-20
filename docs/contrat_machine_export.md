@@ -219,12 +219,15 @@ The v0.5.0 validation surface for this contract includes:
 
 ---
 
-## 13. Open questions
+## 13. Deferred topics
 
-The following points are deliberately left open and must be settled before v0.5.0 release.
+The following topics are deliberately out of scope for JSONL v1 and may be reopened in a future contract version.
 
-- **`match_span` semantics for multi-line matches.** `rg`'s context mode can produce match records that span multiple lines. v1 of this contract assumes single-line matches. If multi-line support is required, a follow-up amendment will define the representation. Decision: confirm scope of v0.5.0 — multi-line out, or in.
-- **Compression.** Large corpora may benefit from gzipped JSONL over HTTP. This is a transport concern, not a format concern, and belongs to `contrat_webapp.md` if introduced.
+- **Multi-line match representation.**
+  JSONL v1 is intentionally limited to single-line matches emitted from compact-mode engine output. Any future support for multi-line matches would require a dedicated amendment defining match segmentation and serialization semantics.
+
+- **Transport-level compression.**
+  Gzipped JSONL transport may be introduced in the future for large corpora. Compression is considered a transport concern rather than a stream format concern and therefore belongs to the webapp layer rather than the JSONL contract itself.
 
 ---
 
