@@ -329,9 +329,27 @@
 
         <div class="actions">
           <button type="submit">Search</button>
-          <button type="submit" formaction="/export" class="secondary-button">Download Markdown</button>
+        
+          <button
+            type="submit"
+            formaction="/export"
+            name="format"
+            value="md"
+            class="secondary-button"
+          >
+            Download Markdown
+          </button>
+        
+          <button
+            type="submit"
+            formaction="/export"
+            name="format"
+            value="jsonl"
+            class="secondary-button"
+          >
+            Download JSONL
+          </button>
         </div>
-      </form>
 
       <p class="footer">
         LAN/VPN access only. No free shell. Perimeter enforced server-side.
