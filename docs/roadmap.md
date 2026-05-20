@@ -391,6 +391,28 @@ This section preserves the rationale behind decisions not to pursue specific dir
 
 **Deferred: GUI archaeology browser (entity graph, timeline visualization beyond minimal).** The v0.6.0 timeline view is intentionally minimal. Richer visualization (interactive graphs, drill-down, faceted exploration) is deferred until the underlying archaeology data model is proven in usage. Premature investment in visualization can lock in an immature data model.
 
+**Deferred: structured Markdown as a second machine-oriented export format.** Originally considered alongside JSONL during the v0.5.0 format decision. Deferred — not rejected — for the following reasons.
+
+A single machine-oriented format suffices to validate the layer's architecture and to expose the project to programmatic consumption. Shipping two formats simultaneously would double the contract surface (two schemas, two golden test suites, two versioning streams) before any concrete consumer has exercised the first. This is precisely the premature architectural commitment pattern identified in §12.
+
+JSONL was preferred for v1 on three grounds:
+
+- it presents a typed, formally schematized contract that supports strict validation and byte-deterministic golden testing;
+- it is manifestly distinct from the human-readable Markdown export already shipped in v0.4.0, eliminating any ambiguity about which export a consumer is receiving;
+- its parser is native to every realistic consumer environment, where a structured-Markdown parser must be written ad-hoc and defended against grammar drift.
+
+Structured Markdown remains a plausible second format. It carries genuine advantages JSONL does not: human inspectability without tooling, natural fit for some LLM ingestion patterns, transportability through documentation channels (issue trackers, wikis, email).
+
+**Conditions for reopening this question.** Structured Markdown returns to active consideration when at least one of the following is observed:
+
+1. a concrete consumer use case that the human Markdown export does not cover and that JSONL covers awkwardly (e.g., LLM ingestion of search results into a markdown-only context with strict token economy);
+2. recurring demand from external integrators for a non-JSON serialization;
+3. an audit context in which the machine export must be both programmatically consumable and human-auditable in a single artifact, without round-tripping.
+
+Until one of these conditions is documented and persistent, the project ships JSONL only. If the question is reopened, the deferred format will be specified in a separate contract on the model of `contrat_machine_export.md`, with its own versioning stream independent of JSONL.
+
+**Non-reasons for reopening.** Aesthetic preference, perceived alignment with surrounding ecosystems, or speculative future use cases do not satisfy the reopening conditions. The premature-commitment risk (§12) is structurally higher than the cost of waiting for a real signal.
+
 ---
 
 ## 11. Open questions
