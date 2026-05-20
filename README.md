@@ -38,6 +38,16 @@ Extended export with surrounding configuration context, optimised for AI-assiste
 
 ---
 
+### Example JSONL export
+
+```json
+{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T14:45:40Z","query":{"text":"ha_shutdown_ups","text_raw":"ha_shutdown_ups","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":null,"date_prefix":null}}}
+{"type":"match","version":"2026-05-20_12-12_Arsenal_v15.5_7ea5ab74","version_index":0,"file":"00_documentation_arsenal/changelog/changelogs/v12/v12_3.md","line_number":50,"content":" Le nouvel automatisme `ha_shutdown_ups` ferme la boucle qui manquait : quand","match_span":null}
+{"type":"footer","match_count":1,"version_count":1,"file_count":1,"truncated":false,"elapsed_ms":1270}
+```
+
+---
+
 ## Philosophy
 
 Home Assistant excels at real-time automation and operational dashboards.
