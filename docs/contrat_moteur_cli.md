@@ -356,24 +356,6 @@ The marker is emitted unconditionally. There is no opt-in flag. Stdout redirecti
 
 Context mode is intended for human reading and ad-hoc inspection. It is **not** covered by the format stability contract and is not opposable in the same way as compact mode. Consumers requiring stable structured output must use compact mode.
 
-### JSONL output format
-
-JSONL output is selected by `--output-format jsonl` and is valid only in combination with `--mode compact` (see *Fixed options* above). It produces a machine-oriented stream conforming to `contrat_machine_export.md` v0.3 (format identifier `ha-archive-search-machine`, version `v1`).
-
-**Doctrinal note.** JSONL is an output format, not a search mode. The two are orthogonal: `--mode` selects how the engine renders matches (`compact` for one-line-per-match, `context` for surrounding-lines display), while `--output-format` selects the serialization envelope. The CLI exposes JSONL serialization only for compact-mode output because the multi-line representation required for context mode is deferred per `contrat_machine_export.md` §5 (single-line scope in v1).
-
-**Mono-term scope.** The CLI remains mono-term even when emitting JSONL. A consumer invoking `engine.py --query foo --output-format jsonl` receives a JSONL stream representing the results of the mono-term search for `foo`. Boolean composition is unavailable at the CLI surface; it is governed by `contrat_search_grammar.md` and orchestrated by the webapp.
-
-Concretely, when the CLI emits JSONL:
-
-- the header carries `query.mode = "compact"` (never `"boolean"`);
-- the header carries `query.grammar_version = null`;
-- the header carries `query.text == query.text_raw` (per `contrat_machine_export.md` §6, compact mode invariant);
-- the header `query.filters` exposes the existing version-selection state (`--latest`, `--version`, `--all-versions`) translated into the canonical filter form of `contrat_filtres.md` §6, with at most one filter non-null.
-
-Stream shape:
-
-
 ### Mandatory footer
 
 Always present, even on 0 results. Emitted in all three modes (compact and context). The footer consists of a separator line (`─` × 59) followed by a single status line.
@@ -506,11 +488,11 @@ engine.py --query <text> [version options] [filter options] [output options]
 
 # Search
 --case-sensitive
---regex                  DEPRECATED in v0.5.0, scheduled for removal in v0.6.0 (see A.3)
+--regex
 
 # Output
 --mode compact|context           default: compact
---output-format text|jsonl       default: text
+--output-format text             default: text
 --context N                      default: 5, ceiling: 50 (context mode only)
 
 # Bounds
@@ -617,10 +599,6 @@ Design constraints validated for Phase 2 integration without breaking changes:
 - simple data structures (dict, list, tuple) — no proprietary serialization;
 - business logic decoupled from text formatting — the webapp consumes stdout without parsing terminal rendering;
 - CLI API preserved integrally — `subprocess` on the Flask side calls exactly the same flags.
-
-Evolutions delivered in v0.5.0 (compatible, non-breaking on the API surface):
-
-- `--output-format jsonl` for machine-oriented output, valid only with `--mode compact` (see *Output format → JSONL output format* and `contrat_machine_export.md`).
 
 Evolutions remaining compatible without breaking the API:
 
