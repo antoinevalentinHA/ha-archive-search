@@ -195,8 +195,6 @@ If the underlying engine fails (corpus missing, `rg` error, timeout, validation 
 
 A producer either emits a fully valid JSONL stream or emits no stream. Partial streams and mixed success/error payloads are forbidden.
 
-A renderer that has started emitting matches and then encounters a fatal error must still emit a valid footer. A truncated stream without footer is a contract violation on the producer side.
-
 ---
 
 ## 11. Boundaries
@@ -225,7 +223,6 @@ The v0.5.0 validation surface for this contract includes:
 
 The following points are deliberately left open and must be settled before v0.5.0 release.
 
-- **Error footer convention.** Whether failed exports emit a footer with an `error` field, or rely exclusively on HTTP-level / exit-code error signaling with no JSONL body at all. The second option is simpler and aligned with the "either valid or no stream" principle, but loses the ability to inspect partial progress. Decision: defer to v0.5.0 design phase.
 - **`match_span` semantics for multi-line matches.** `rg`'s context mode can produce match records that span multiple lines. v1 of this contract assumes single-line matches. If multi-line support is required, a follow-up amendment will define the representation. Decision: confirm scope of v0.5.0 — multi-line out, or in.
 - **Compression.** Large corpora may benefit from gzipped JSONL over HTTP. This is a transport concern, not a format concern, and belongs to `contrat_webapp.md` if introduced.
 
