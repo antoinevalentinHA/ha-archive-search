@@ -221,40 +221,74 @@ Implemented:
 
 ### v0.5.0 — Machine-oriented exploration
 
-**Objective.** Open the project to programmatic consumption and structured querying, without expanding the runtime model.
+**Status.** Design consolidated, implementation pending. Three contracts produced and stabilized; one sub-chantier (`/stats`) remains in design.
+
+**Objective.** Open the project to programmatic consumption and structured querying, without expanding the runtime model. The engine remains a single-term substring matcher; everything else is composed in the webapp.
 
 **Scope.**
 
-- Machine-oriented export mode for `/export`: alongside the existing human-readable Markdown, a new output format consumable by RAG pipelines and LLM agents. Format choice: JSONL or a structured Markdown variant with predictable chunk boundaries (decision deferred to v0.5.0 design phase).
-- Bounded boolean search grammar: `AND`, `OR`, parentheses. Implementation: pre-processing in the webapp, translation to `rg` invocations. No regex exposed to users.
-- Version-range filtering: search restricted to a contiguous range of versions, or to the last N versions, or to versions matching a date prefix.
-- Local search statistics: per-query duration, result counts, timeout occurrences. Stored in a transient in-memory structure, exposed via `/stats`. Opt-in via environment variable.
+The release bundles four sub-chantiers, three of which are now contractualized.
+
+- **Machine-oriented export.** A new output format on `/export`, consumable by RAG pipelines, LLM agents, diff engines, and audit tooling. Format: JSONL, versioned in-stream, with a closed schema and no optional fields. Distinct from the existing human-readable Markdown export by target consumer, never conflated. Specified in `contrat_machine_export.md` v0.3.
+
+- **Bounded boolean search grammar.** Three operators (`AND`, `OR`, `NOT`) plus parentheses, case-sensitive, with double-quoted leaves for terms containing whitespace or operator characters. File-level granularity for boolean operations. `NOT` is bounded at parse time: an unbounded `NOT` (one that would require complementation against the unrestricted corpus) is refused. Decomposition into multiple `rg` invocations is performed by the webapp; the engine stays single-term. Specified in `contrat_search_grammar.md` v0.2.
+
+- **Version filters.** Three mutually exclusive filter forms, applied pre-search: `version_range` (inclusive lexicographic range between two opaque identifiers), `last_n` (the N most recent versions by lexicographic order), `date_prefix` (string prefix match on identifiers). At most one filter is active per query. The filter layer treats version identifiers as opaque strings and does not couple to any specific archive naming convention. Specified in `contrat_filtres.md` v0.1.
+
+- **Local search statistics.** Per-query duration, result counts, timeout occurrences, exposed via `/stats`. Opt-in via environment variable. **Contract pending.** This sub-chantier remains in design because its surface depends on the consolidated CLI and webapp contracts, which must be patched first to absorb the three new contracts above.
 
 **Invariants preserved.**
 
 - Engine remains the source of truth.
 - The parser model remains structural.
 - The corpus remains read-only.
+- The doctrine of `roadmap.md` §3 (no regex, no SQL-like grammar, no opaque heuristics) is upheld by every contract.
+- `ParsedResults` remains the canonical intermediate model; renderers (HTML, Markdown human, JSONL machine) consume it without modifying its semantics.
 
-**Risks.**
+**Risks (updated).**
 
-- The boolean grammar can be misused to construct queries that the engine cannot satisfy efficiently. Mitigation: query timeout already enforced server-side.
-- The machine-oriented export format becomes a contract once consumed by external tools. Mitigation: explicit versioning of the format from day one.
+- The boolean grammar can be misused to construct queries that the engine cannot satisfy efficiently. *Mitigation*: query-size limits in `contrat_search_grammar.md` §6.5 cap worst-case engine invocations at 32 per query; existing per-call timeouts remain in force.
+- The machine-oriented export becomes a contract once consumed by external tools. *Mitigation*: explicit in-stream versioning from day one (`contrat_machine_export.md` §8), closed schema, no extensibility-by-unknown-fields.
+- The user's raw query input could be lost if only the canonicalized form is persisted. *Mitigation*: `contrat_machine_export.md` v0.3 adds `query.text_raw` alongside `query.text` for full traceability.
+- The three new contracts increase the surface that the CLI and webapp must consistently expose. *Mitigation*: explicit transport-vs-format boundaries in each contract's §10–§11; CLI and webapp contracts to be patched in a dedicated step before implementation begins.
 
 **Non-objectives.**
 
-- No regex.
+- No regex exposed to users (engine-internal use on individual leaf terms remains an implementation detail).
 - No SQL-like query language.
 - No persistent statistics.
 - No archaeology inference.
+- No composition of filters (mutual exclusion in v1; composition deferred per `contrat_filtres.md` §5).
+- No multi-line match representation in the machine export (single-line scope in v1, multi-line deferred to a potential v2 with distinct discriminator per `contrat_machine_export.md` §5).
+- No structured Markdown machine format (deferred per §10 with explicit reopening criteria).
+- No case-insensitive search (deferred until a documented need emerges).
+
+**Contracts produced.**
+
+| Contract | Version | Scope |
+|---|---|---|
+| `contrat_machine_export.md` | v0.3 | JSONL stream format, header/match/footer schema, versioning rules, error policy, single-line scope |
+| `contrat_search_grammar.md` | v0.2 | EBNF, leaf syntax, precedence, `bounded()` validation rule, normalization, execution strategy |
+| `contrat_filtres.md` | v0.1 | Three filter forms, mutual exclusion, opaque-identifier semantics, lexicographic ordering, validation |
+
+The three contracts are mutually consistent and cross-reference each other where boundaries meet (canonical form in JSONL header, filter composition with boolean grammar, error category disjointness). The composition rule between filters and boolean grammar is fixed in `contrat_filtres.md` §7.4: filters are pre-search, the boolean expression evaluates against the filtered corpus.
+
+**Contracts pending.**
+
+| Contract | Status | Blocker |
+|---|---|---|
+| `contrat_webapp.md` patch | pending | absorbs the three new contracts as transport surfaces |
+| `contrat_moteur_cli.md` patch | pending | absorbs the three new contracts as CLI flags |
+| `/stats` contract | in design | depends on the two patches above |
 
 **Value.**
 
-- The project becomes consumable by LLM-based audit tools, external diff tools, and integration pipelines.
+- The project becomes consumable by LLM-based audit tools, external diff engines, and integration pipelines via a deterministic, versioned, byte-stable format.
 - Audit-grade queries (`automation AND temperature AND NOT template`) become expressible without leaving the structural search layer.
-- Temporal scoping enables targeted regression investigation.
+- Temporal scoping enables targeted regression investigation without scanning the entire corpus.
+- The contractual surface produced by this release becomes the foundation on which v0.6.0 (archaeology) will compose without breaking the search-layer invariants.
 
-**Estimated effort.** Three to five developer-days.
+**Estimated effort.** Design phase: complete (three contracts consolidated). CLI/webapp patches: one to two developer-days. Implementation of the three contractualized chantiers: three to five developer-days. `/stats` design and implementation: pending estimation until its contract is drafted.
 
 ---
 
