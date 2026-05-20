@@ -8,7 +8,7 @@ import subprocess
 import threading
 import json
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -171,6 +171,15 @@ class ParsedResults:
 
 def now_timestamp() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def jsonl_timestamp() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
+    )
 
 
 def filename_timestamp() -> str:
@@ -474,7 +483,7 @@ def render_jsonl_header(query: str, options: dict[str, bool]) -> str:
         "type": "header",
         "format": "ha-archive-search-machine",
         "version": "v1",
-        "emitted_at": now_timestamp(),
+        "emitted_at": jsonl_timestamp(),
         "query": {
             "text": query,
             "text_raw": query,
