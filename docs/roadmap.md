@@ -221,7 +221,7 @@ Implemented:
 
 ### v0.5.0 — Machine-oriented exploration
 
-**Status.** Design consolidated, implementation pending. Three contracts produced and stabilized; one sub-chantier (`/stats`) remains in design.
+**Status.** Design consolidated, implementation pending. Four contracts produced and stabilized; all v0.5.0 sub-chantiers are now contractualized.
 
 **Objective.** Open the project to programmatic consumption and structured querying, without expanding the runtime model. The engine remains a single-term substring matcher; everything else is composed in the webapp.
 
@@ -235,7 +235,7 @@ The release bundles four sub-chantiers, three of which are now contractualized.
 
 - **Version filters.** Three mutually exclusive filter forms, applied pre-search: `version_range` (inclusive lexicographic range between two opaque identifiers), `last_n` (the N most recent versions by lexicographic order), `date_prefix` (string prefix match on identifiers). At most one filter is active per query. The filter layer treats version identifiers as opaque strings and does not couple to any specific archive naming convention. Specified in `contrat_filtres.md` v0.1.
 
-- **Local search statistics.** Per-query duration, result counts, timeout occurrences, exposed via `/stats`. Opt-in via environment variable. **Contract pending.** This sub-chantier remains in design because its surface depends on the consolidated CLI and webapp contracts, which must be patched first to absorb the three new contracts above.
+- **Local search statistics.** Aggregated counters since process start, exposed via `GET /stats` as a JSON snapshot. Counters cover request totals, status breakdown (`nominal`, `truncated`, `timeout`, `validation_error`, `engine_error`), mode breakdown (`compact`, `boolean`), output format breakdown (`html`, `md`, `jsonl`), engine call totals, result aggregates, and duration min/max/avg. Opt-in via `HA_SEARCH_STATS_ENABLED`; when disabled, the endpoint returns HTTP 404 and no counter is incremented. The contract is deliberately strict: no per-request history, no query text, no file paths, no version identifiers, no timestamps, no client identifiers. The doctrinal frontier is *"/stats exposes the aggregated state of the process. It never exposes identifiable activity."* Specified in `contrat_stats.md` v0.1.
 
 **Invariants preserved.**
 
@@ -270,16 +270,20 @@ The release bundles four sub-chantiers, three of which are now contractualized.
 | `contrat_machine_export.md` | v0.3 | JSONL stream format, header/match/footer schema, versioning rules, error policy, single-line scope |
 | `contrat_search_grammar.md` | v0.2 | EBNF, leaf syntax, precedence, `bounded()` validation rule, normalization, execution strategy |
 | `contrat_filtres.md` | v0.1 | Three filter forms, mutual exclusion, opaque-identifier semantics, lexicographic ordering, validation |
+| `contrat_stats.md` | v0.1 | `/stats` endpoint, closed counter set, opt-in semantics, no-leak invariants, JSON response shape |
 
-The three contracts are mutually consistent and cross-reference each other where boundaries meet (canonical form in JSONL header, filter composition with boolean grammar, error category disjointness). The composition rule between filters and boolean grammar is fixed in `contrat_filtres.md` §7.4: filters are pre-search, the boolean expression evaluates against the filtered corpus.
+The four contracts are mutually consistent and cross-reference each other where boundaries meet (canonical form in JSONL header, filter composition with boolean grammar, error category disjointness, stats aggregation over the validation error surface). The composition rule between filters and boolean grammar is fixed in `contrat_filtres.md` §7.4: filters are pre-search, the boolean expression evaluates against the filtered corpus. The stats contract aggregates over the request lifecycle defined jointly by `contrat_search_grammar.md` and `contrat_filtres.md`, without exposing any per-request content (`contrat_stats.md` §3).
 
 **Contracts pending.**
 
 | Contract | Status | Blocker |
 |---|---|---|
-| `contrat_webapp.md` patch | pending | absorbs the three new contracts as transport surfaces |
-| `contrat_moteur_cli.md` patch | pending | absorbs the three new contracts as CLI flags |
-| `/stats` contract | in design | depends on the two patches above |
+| `contrat_webapp.md` patch | pending | absorbs the four new contracts as transport surfaces |
+| `contrat_moteur_cli.md` patch | pending | absorbs the JSONL output format and the v0.5.0 doctrinal alignments |
+
+The CLI patch does not absorb the stats contract: per `contrat_stats.md` §10, stats are webapp-only in v1; the CLI surface remains unchanged on this dimension.
+
+---
 
 **Value.**
 
@@ -288,7 +292,7 @@ The three contracts are mutually consistent and cross-reference each other where
 - Temporal scoping enables targeted regression investigation without scanning the entire corpus.
 - The contractual surface produced by this release becomes the foundation on which v0.6.0 (archaeology) will compose without breaking the search-layer invariants.
 
-**Estimated effort.** Design phase: complete (three contracts consolidated). CLI/webapp patches: one to two developer-days. Implementation of the three contractualized chantiers: three to five developer-days. `/stats` design and implementation: pending estimation until its contract is drafted.
+**Estimated effort.** Design phase: complete (four contracts consolidated). CLI/webapp patches: one to two developer-days. Implementation of the four contractualized chantiers: four to six developer-days, with `/stats` being the smallest (counter increments at well-defined lifecycle points, no parser, no engine integration).
 
 ---
 
