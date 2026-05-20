@@ -4,6 +4,139 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [0.5.0] — 2026-05-20
+
+Machine-oriented export foundation release.
+
+This release introduces the first implemented machine-oriented export surface
+for `ha-archive-search`.
+
+The project now provides:
+- deterministic JSONL export;
+- structured machine-readable streaming;
+- renderer-level JSONL golden validation;
+- RFC3339 UTC timestamp normalization;
+- explicit machine export contracts;
+- webapp JSONL download integration.
+
+The implementation remains intentionally constrained:
+- compact single-term export only;
+- no boolean orchestration;
+- no version filters;
+- no `/stats` endpoint yet.
+
+The project continues to reject:
+- semantic interpretation;
+- ranking;
+- historical inference;
+- generalized REST APIs.
+
+### Machine-oriented JSONL export
+
+#### Webapp JSONL renderer
+
+- `webapp.py`:
+  added deterministic JSONL export through `/export`
+  using `format=jsonl`.
+
+The renderer:
+- consumes the immutable `ParsedResults` model;
+- emits line-oriented JSONL (`application/x-ndjson`);
+- preserves engine authority;
+- performs no semantic enrichment;
+- emits stable object ordering.
+
+The stream structure is governed by:
+
+- `docs/contrat_machine_export.md`
+
+Implemented stream objects:
+- `header`
+- `match`
+- `footer`
+
+#### JSONL UI integration
+
+- `templates/index.html`:
+  added dedicated `Download JSONL` export button.
+
+The JSONL export remains:
+- explicit opt-in;
+- download-oriented;
+- isolated from `/search`;
+- non-REST by doctrine.
+
+### Timestamp normalization
+
+#### RFC3339 UTC emission
+
+- `webapp.py`:
+  JSONL `emitted_at` timestamps now use
+  RFC3339 UTC normalization:
+
+`2026-05-20T13:42:41Z`
+
+This replaces the earlier human-oriented local timestamp format.
+
+### Contract alignment
+
+#### Machine export contract stabilization
+
+- `docs/contrat_machine_export.md`:
+  aligned with the implemented renderer semantics.
+
+The contract now reflects:
+- no `corpus_root` leakage;
+- compact-only implemented scope;
+- transport-layer error signaling;
+- no partial JSONL streams;
+- deterministic header semantics.
+
+#### Webapp scope clarification
+
+- `docs/contrat_webapp.md`:
+  corrected to distinguish:
+  - implemented v0.5.0 behavior;
+  - separately contractualized future capabilities.
+
+Boolean grammar, filters, validator orchestration,
+and `/stats` remain future work at this stage.
+
+#### CLI contract correction
+
+- `docs/contrat_moteur_cli.md`:
+  removed references to unimplemented CLI-native JSONL export.
+
+The implemented JSONL surface in v0.5.0 is webapp-only.
+
+### Validation
+
+#### JSONL golden tests
+
+- `tests/test_renderer_golden.py`:
+  extended with deterministic JSONL snapshot validation.
+
+Validated behaviors include:
+- exact JSONL stream stability;
+- per-line JSON validity;
+- deterministic timestamp injection;
+- compact-only enforcement;
+- footer consistency.
+
+### Architecture
+
+The renderer architecture now formally consists of:
+
+- HTML renderer;
+- Markdown renderer;
+- JSONL renderer;
+
+all consuming the same immutable `ParsedResults` model.
+
+No engine search semantics were modified.
+
+---
+
 ## [0.4.0] — 2026-05-19
 
 Compact protocol formalization release.
