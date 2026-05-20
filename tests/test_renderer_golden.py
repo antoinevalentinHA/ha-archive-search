@@ -1,3 +1,5 @@
+import json
+
 from jinja2 import Environment, FileSystemLoader
 
 from ha_archive_search.webapp import (
@@ -7,6 +9,7 @@ from ha_archive_search.webapp import (
     Hit,
     Summary,
     build_markdown_export,
+    build_jsonl_export,
 )
 
 
@@ -66,6 +69,63 @@ def test_markdown_export_golden_nominal_compact_v1():
     assert "- **L42** — ` hello`" in markdown
 
     assert "Summary parsing: `failed`" not in markdown
+
+
+def test_jsonl_export_golden_nominal_compact_v1(monkeypatch):
+    stdout = (
+        "# ha-archive-search compact v1\n"
+        "[2026-05-18_x] config.yaml:42: hello\n"
+        "1 result across 1 version  •  duration 0.18 s"
+    )
+
+    monkeypatch.setattr(
+        "ha_archive_search.webapp.jsonl_timestamp",
+        lambda: "2026-05-20T13:42:41Z",
+    )
+
+    jsonl = build_jsonl_export(
+        query="sensor.test",
+        options={
+            "context": False,
+            "latest": False,
+            "all_versions": False,
+            "exclude_docs": False,
+            "docs_only": False,
+        },
+        stdout=stdout,
+    )
+
+    expected = (
+        '{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T13:42:41Z","query":{"text":"sensor.test","text_raw":"sensor.test","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":null,"date_prefix":null}}}\n'
+        '{"type":"match","version":"2026-05-18_x","version_index":0,"file":"config.yaml","line_number":42,"content":" hello","match_span":null}\n'
+        '{"type":"footer","match_count":1,"version_count":1,"file_count":1,"truncated":false,"elapsed_ms":180}\n'
+    )
+
+    assert jsonl == expected
+
+    for line in jsonl.splitlines():
+        json.loads(line)
+
+
+def test_jsonl_export_rejects_context_mode():
+    stdout = "whatever"
+
+    try:
+        build_jsonl_export(
+            query="sensor.test",
+            options={
+                "context": True,
+                "latest": False,
+                "all_versions": False,
+                "exclude_docs": False,
+                "docs_only": False,
+            },
+            stdout=stdout,
+        )
+    except ValueError as exc:
+        assert "compact mode" in str(exc)
+    else:
+        raise AssertionError("Expected ValueError for JSONL export in context mode")
 
 
 def test_html_render_golden_nominal_summary():
