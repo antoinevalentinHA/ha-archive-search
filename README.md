@@ -167,7 +167,7 @@ Parser (ParsedResults)
       ├── HTML renderer
       ├── Compact Markdown renderer
       ├── Context Markdown renderer
-      └── Future machine-oriented exports
+      └── Machine-oriented JSONL export
 ```
 
 The architecture is intentionally layered.
@@ -199,9 +199,38 @@ Context mode falls back to a raw fenced block under `## Results`. The `## Summar
 
 ---
 
+### JSONL export
+
+Machine-oriented exports are available through the `/export` route using `format=jsonl`.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8099/export \
+  -d "query=ha_shutdown_ups" \
+  -d "format=jsonl"
+```
+
+The export format is line-oriented JSONL (`application/x-ndjson`) and is governed by `docs/contrat_machine_export.md`.
+
+Current v0.5.0 implementation scope:
+
+- compact single-term export;
+- deterministic renderer from `ParsedResults`;
+- RFC3339 UTC timestamps;
+- golden snapshot coverage.
+
+Boolean grammar, filters and `/stats` remain contractualized for future implementation.
+
+---
+
 File naming: `ha_archive_search_<slug>_<YYYY-MM-DD_HH-MM>.md`.
 
-The export is generated in memory and streamed as `text/markdown; charset=utf-8`. No file is written on the host.
+Markdown exports are streamed as `text/markdown; charset=utf-8`.
+
+JSONL exports are streamed as `application/x-ndjson`. 
+
+No file is written on the host.
 
 Empty results: a single `_No results._` line under `## Results`. `## Summary` is still emitted, either nominally if the engine produced a zero-result footer, or with the diagnostic line otherwise.
 
@@ -236,6 +265,7 @@ The compact protocol contract is intentionally validated across:
 - text-based filtering with documentation scope control;
 - compact Markdown export;
 - context Markdown export;
+- machine-oriented JSONL export;
 - Docker deployment;
 - doctrine validation;
 - renderer golden validation.
@@ -246,8 +276,9 @@ The planned evolution is governed by [`docs/roadmap.md`](docs/roadmap.md).
 
 Current roadmap directions include:
 
-- machine-oriented exports;
 - bounded boolean search;
+- version filters;
+- `/stats` opt-in observability;
 - version-range filtering;
 - configurable audit workflows;
 - configuration archaeology.
