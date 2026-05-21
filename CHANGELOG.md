@@ -4,6 +4,31 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [0.5.1] - 2026-05-21
+
+### Fixed
+
+- Reject JSONL export when compact engine output has no recognized footer.
+- Reject JSONL export when the engine reports a timeout footer.
+- Preserve compact hit content without leaking the structural separator space.
+- Close the main webapp search form correctly.
+
+### Changed
+
+- Clarify that JSONL `version_index` is scoped to the emitted result stream.
+- Align CLI case-sensitivity documentation with runtime behavior.
+- Document `HA_SEARCH_DOCS_DIR` and CLI `--timeout`.
+- Clarify Markdown and JSONL export headers.
+- Align deferred contract statuses with v0.5.0 implementation scope.
+
+### Added
+
+- Add negative JSONL renderer tests for footer drift and timeout.
+- Add CLI deprecation warning tests for `--regex`.
+- Add repository line-ending normalization rules.
+
+---
+
 ## [0.5.0] — 2026-05-20
 
 Machine-oriented export foundation release.
