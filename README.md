@@ -1,5 +1,7 @@
 # ha-archive-search
 
+[![GHCR](https://img.shields.io/badge/GHCR-container-blue)](https://github.com/antoinevalentinHA/ha-archive-search/pkgs/container/ha-archive-search)
+
 Infrastructure-side search, export and audit tooling for Home Assistant configuration snapshots.
 
 `ha-archive-search` is a search, inspection and export toolkit operating on extracted Home Assistant configuration corpora stored outside Home Assistant itself.
@@ -13,6 +15,33 @@ The project provides:
 - Docker deployment support.
 
 The system operates on immutable extracted snapshots produced and retained on external infrastructure such as NAS systems. It does not access the Home Assistant runtime directly.
+
+---
+
+## Quick start
+
+Pull the official container image from GitHub Container Registry:
+
+```bash
+docker pull ghcr.io/antoinevalentinha/ha-archive-search:latest
+```
+
+Run with Docker:
+
+```bash
+docker run -p 8099:8099 \
+  ghcr.io/antoinevalentinha/ha-archive-search:latest
+```
+
+Example with Docker Compose:
+
+```yaml
+services:
+  ha-archive-search:
+    image: ghcr.io/antoinevalentinha/ha-archive-search:latest
+    ports:
+      - "8099:8099"
+```
 
 ---
 
@@ -300,6 +329,26 @@ The roadmap also documents rejected directions such as persistent indexing, MQTT
 ## Deployment
 
 The web application runs as a Docker container on the same infrastructure as the archive corpus (typically a NAS system). It is accessible over LAN and VPN. No public exposure is supported or intended.
+
+---
+
+## Official container image
+
+Official images are published through GitHub Container Registry (GHCR):
+
+```text
+ghcr.io/antoinevalentinha/ha-archive-search
+```
+
+GHCR images are the official deployment method for production usage.
+
+Local Docker builds are intended primarily for development,
+debugging and contribution workflows.
+
+Available tags include:
+
+- `latest`
+- versioned releases (`v0.6.2`, etc.)
 
 ---
 
