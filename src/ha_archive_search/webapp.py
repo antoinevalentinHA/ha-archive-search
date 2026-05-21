@@ -829,7 +829,21 @@ def export_markdown():
         return empty_template(query=query, output="", error=error, **options), status_code
 
     if export_format == "jsonl":
-        jsonl = build_jsonl_export(query, options, result.stdout)
+        try:
+            jsonl = build_jsonl_export(query, options, result.stdout)
+        except ValueError as exc:
+            logger.warning(
+                "jsonl_refused query=%r reason=%s",
+                query,
+                exc,
+            )
+            return empty_template(
+                query=query,
+                output="",
+                error=str(exc),
+                **options,
+            ), 502
+    
         filename = f"ha_archive_search_{slugify_query(query)}_{filename_timestamp()}.jsonl"
 
         return Response(
