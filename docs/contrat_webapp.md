@@ -100,6 +100,7 @@ The project does not require write access to the archive corpus.
 | `HA_SEARCH_CLI`           | `/app/engine.py`   |
 | `HA_SEARCH_TIMEOUT`       | `15`               |
 | `HA_SEARCH_MAX_QUERY_LEN` | `200`              |
+| `HA_SEARCH_DOCS_DIR`      | `docs`             |
 
 ### Port
 
@@ -289,14 +290,28 @@ Content-Type and Content-Disposition headers for the JSONL format follow the sam
 
 ### File naming
 
-Format:
+Both formats share the naming pattern:
 
+```text
+ha_archive_search_<slug>_<YYYY-MM-DD_HH-MM>.<ext>
+```
+
+where `<ext>` is `md` for Markdown and `jsonl` for JSONL.
 
 ### HTTP headers
+
+Markdown export:
 
 ```text
 Content-Type: text/markdown; charset=utf-8
 Content-Disposition: attachment; filename="ha_archive_search_<slug>_<timestamp>.md"
+```
+
+JSONL export:
+
+```text
+Content-Type: application/x-ndjson; charset=utf-8
+Content-Disposition: attachment; filename="ha_archive_search_<slug>_<timestamp>.jsonl"
 ```
 
 No streaming `Content-Length` header. The file is bounded in size by the engine ceilings (max 2000 results) and generated in memory before sending.

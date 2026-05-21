@@ -229,6 +229,8 @@ These directories are not expected to be present in `versions/` (upstream pipeli
 
 ### Documentation scope filtering
 
+The documentation directory name defaults to `docs/` and can be overridden with `HA_SEARCH_DOCS_DIR`.
+
 | Mode | Behavior |
 |------|----------|
 | (default) | includes the documentation directory |
@@ -496,6 +498,7 @@ engine.py --query <text> [version options] [filter options] [output options]
 
 # Bounds
 --max-results N          default: 200, ceiling: 2000
+--timeout N              default: 10, ceiling: 30 (seconds)
 ```
 
 ### Default behaviors
