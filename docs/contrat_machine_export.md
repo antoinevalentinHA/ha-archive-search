@@ -102,11 +102,15 @@ Field semantics:
 |---|---|---|---|
 | `type` | string, literal `"match"` | yes | discriminator |
 | `version` | string | yes | corpus version identifier, verbatim as it appears on disk |
-| `version_index` | integer ≥ 0 | yes | ordinal position of the version in the corpus, ascending by timestamp |
+| `version_index` | integer ≥ 0 | yes | ordinal position of the version in the result stream, 0-based, ascending by emission order |
 | `file` | string | yes | path relative to the version root, POSIX separators |
 | `line_number` | integer ≥ 1 | yes | 1-indexed line number in the file |
 | `content` | string | yes | full line content, verbatim, without trailing newline |
 | `match_span` | `[int, int]` or `null` | yes | half-open character range `[start, end)` of the match within `content`, or `null` if span is not computable |
+
+`version_index` reflects the position in the emitted result stream, not in the complete archive corpus.
+
+The renderer only receives the versions emitted by the engine for the current query scope (`--latest`, `--all-versions`, filtered ranges, etc.). Reconstructing a corpus-wide ordinal position would require out-of-band archive enumeration, which is intentionally outside the renderer contract.
 
 No optional fields in v1. Every field is always present, even when the value is `null`. This makes consumer code simpler and guarantees schema stability under reordering.
 

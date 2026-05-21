@@ -206,3 +206,34 @@ def test_jsonl_export_refuses_on_unrecognized_footer():
 
     with pytest.raises(ValueError, match="footer missing or unrecognized"):
         build_jsonl_export("q", _jsonl_options(), stdout)
+
+
+def test_jsonl_export_version_index_is_zero_based_in_result_stream(
+    monkeypatch,
+):
+    stdout = (
+        "# ha-archive-search compact v1\n"
+        "[2026-05-18_x] config.yaml:42: hello\n"
+        "[2026-05-19_y] config.yaml:43: world\n"
+        "2 results across 2 versions  •  duration 0.18 s"
+    )
+
+    monkeypatch.setattr(
+        "ha_archive_search.webapp.jsonl_timestamp",
+        lambda: "2026-05-20T13:42:41Z",
+    )
+
+    jsonl = build_jsonl_export(
+        query="sensor.test",
+        options=_jsonl_options(),
+        stdout=stdout,
+    )
+
+    matches = [
+        json.loads(line)
+        for line in jsonl.splitlines()
+        if '"type":"match"' in line
+    ]
+
+    assert matches[0]["version_index"] == 0
+    assert matches[1]["version_index"] == 1
