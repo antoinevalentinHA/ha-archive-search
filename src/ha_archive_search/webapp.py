@@ -39,7 +39,7 @@ UNDERSCORE_RE = re.compile(r"_+")
 COMPACT_LINE_RE = re.compile(
     r"^\[(?P<version>[^\]]+)\]\s+"
     r"(?P<path>.*?):"
-    r"(?P<line>\d+):"
+    r"(?P<line>\d+): "
     r"(?P<content>.*)$"
 )
 

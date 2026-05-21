@@ -58,7 +58,7 @@ def test_parse_compact_preserves_trailing_spaces_in_hit_content():
     parsed = parse_compact_output(output)
     hit = parsed.versions[0].files[0].hits[0]
 
-    assert hit.content == " content with trailing   "
+    assert hit.content == "content with trailing   "
 
 
 def test_parse_compact_consumes_v1_format_marker():

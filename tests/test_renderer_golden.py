@@ -67,7 +67,7 @@ def test_markdown_export_golden_nominal_compact_v1():
 
     assert "### `2026-05-18_x`" in markdown
     assert "#### `config.yaml` — 1 occurrence" in markdown
-    assert "- **L42** — ` hello`" in markdown
+    assert "- **L42** — `hello`" in markdown
 
     assert "Summary parsing: `failed`" not in markdown
 
@@ -98,7 +98,7 @@ def test_jsonl_export_golden_nominal_compact_v1(monkeypatch):
 
     expected = (
         '{"type":"header","format":"ha-archive-search-machine","version":"v1","emitted_at":"2026-05-20T13:42:41Z","query":{"text":"sensor.test","text_raw":"sensor.test","mode":"compact","grammar_version":null,"filters":{"version_range":null,"last_n":null,"date_prefix":null}}}\n'
-        '{"type":"match","version":"2026-05-18_x","version_index":0,"file":"config.yaml","line_number":42,"content":" hello","match_span":null}\n'
+        '{"type":"match","version":"2026-05-18_x","version_index":0,"file":"config.yaml","line_number":42,"content":"hello","match_span":null}\n'
         '{"type":"footer","match_count":1,"version_count":1,"file_count":1,"truncated":false,"elapsed_ms":180}\n'
     )
 
