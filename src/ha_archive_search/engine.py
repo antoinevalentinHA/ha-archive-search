@@ -317,6 +317,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     if args.exclude_docs and args.docs_only:
         parser.error("--exclude-docs and --docs-only are mutually exclusive")
 
+    if args.regex:
+        eprint(
+            "[ha-archive-search] warning: --regex is deprecated and "
+            "will be removed in v0.6.0. Use literal substring queries "
+            "(the default) instead."
+        )
+
     args.context = clamp(args.context, default=DEFAULT_CONTEXT, hard_max=HARD_MAX_CONTEXT, minimum=0)
     args.max_results = clamp(args.max_results, default=DEFAULT_MAX_RESULTS, hard_max=HARD_MAX_RESULTS, minimum=1)
     args.timeout = clamp(args.timeout, default=DEFAULT_TIMEOUT, hard_max=HARD_MAX_TIMEOUT, minimum=1)
