@@ -543,6 +543,11 @@ def build_jsonl_export(query: str, options: dict[str, bool], stdout: str) -> str
 
     parsed = parse_compact_output(stdout)
 
+    if parsed.summary.status == "timeout":
+        raise ValueError(
+            "JSONL export must not be emitted for timed-out search results."
+        )
+
     lines: list[str] = [
         render_jsonl_header(query, options),
     ]

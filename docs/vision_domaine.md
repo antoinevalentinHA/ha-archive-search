@@ -292,7 +292,9 @@ When results are truncated, the output indicates it explicitly. This indication 
 - grep comparison between two versions;
 - archaeology-layer capabilities (future contract-defined scope).
 
-Structured Markdown export is now produced by the webapp from the compact engine stdout. A future machine-oriented engine output format (for example JSON or NDJSON) remains possible, but is not required for the current human-readable structured Markdown export.
+Structured Markdown export is now produced by the webapp from the compact engine stdout. A machine-oriented JSONL export surface exists in v0.5.0 through the webapp layer.
+
+The CLI remains human-readable and compact/context oriented.
 
 ---
 

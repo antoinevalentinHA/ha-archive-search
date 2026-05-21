@@ -1,7 +1,7 @@
 # Contract — Search query grammar (boolean v1)
 
 **Document type**: layer contract
-**Status**: consolidated draft, ready for v0.5.0 implementation
+**Status**: deferred draft, not implemented in v0.5.0
 **Last revision**: 2026-05-20
 **Audience**: maintainers, webapp implementers, CLI implementers, downstream tooling
 **Companion documents**: `roadmap.md` §3, §8 (v0.5.0), §10; `contrat_webapp.md`; `contrat_moteur_cli.md`; `contrat_machine_export.md`

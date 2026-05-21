@@ -89,7 +89,7 @@ The four lower layers (Engine, Parser, Renderers, Machine-oriented exports) oper
 
 ---
 
-## 5. Current state (v0.4.0)
+## 5. Current state (v0.5.0)
 
 This section reflects the actual state of the project as of v0.4.0.
 
@@ -219,9 +219,9 @@ Implemented:
 ## 8. Consolidated roadmap
 
 
-### v0.5.0 — Machine-oriented exploration
+### v0.5.0 — Machine-oriented JSONL export delivered
 
-**Status.** Design consolidated, implementation pending. Four contracts produced and stabilized; all v0.5.0 sub-chantiers are now contractualized.
+**Status.** Compact webapp JSONL export delivered. Four contracts produced and stabilized; all v0.5.0 sub-chantiers are now contractualized. Boolean grammar and broader API surfaces remain deferred.
 
 **Objective.** Open the project to programmatic consumption and structured querying, without expanding the runtime model. The engine remains a single-term substring matcher; everything else is composed in the webapp.
 

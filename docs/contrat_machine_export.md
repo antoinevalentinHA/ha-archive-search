@@ -1,7 +1,7 @@
 # Contract — Machine-oriented export (JSONL v1)
 
 **Document type**: layer contract
-**Status**: draft, awaiting v0.5.0 design review
+**Status**: implemented in v0.5.0 for compact webapp JSONL export
 **Last revision**: 2026-05-20
 **Audience**: maintainers, downstream integrators, RAG/LLM pipeline authors
 **Companion documents**: `roadmap.md` §4, §8 (v0.5.0), §11; `contrat_webapp.md`; `contrat_moteur_cli.md`
@@ -191,7 +191,9 @@ A test in the v0.5.0 validation suite asserts byte-identity of two consecutive e
 
 ## 10. Error handling
 
-If the underlying engine fails (corpus missing, `rg` error, timeout, validation failure), the renderer emits no JSONL stream at all. Error signaling occurs exclusively at the transport layer (HTTP status code or CLI exit code).
+If the underlying engine fails, times out, or produces unparsable output through the public webapp path, the renderer emits no JSONL stream.
+
+Such cases are surfaced as HTTP errors.
 
 A producer either emits a fully valid JSONL stream or emits no stream. Partial streams and mixed success/error payloads are forbidden.
 
