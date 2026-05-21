@@ -1,4 +1,5 @@
 import json
+import pytest
 
 from jinja2 import Environment, FileSystemLoader
 
@@ -166,3 +167,42 @@ def test_html_render_golden_nominal_summary():
 
     assert 'class="badge badge-status badge-status-truncated"' not in html
     assert 'class="badge badge-status badge-status-timeout"' not in html
+
+
+def _jsonl_options() -> dict[str, bool]:
+    return {
+        "context": False,
+        "latest": False,
+        "all_versions": False,
+        "exclude_docs": False,
+        "docs_only": False,
+    }
+
+
+def test_jsonl_export_refuses_when_footer_missing():
+    stdout = "# ha-archive-search compact v1\n[v1] f.yaml:1: hello"
+
+    with pytest.raises(ValueError, match="footer missing or unrecognized"):
+        build_jsonl_export("q", _jsonl_options(), stdout)
+
+
+def test_jsonl_export_refuses_on_timeout_footer():
+    stdout = (
+        "# ha-archive-search compact v1\n"
+        "[v1] f.yaml:1: hello\n"
+        "query timeout: 1 partial result (not guaranteed) across 1 version  •  duration 30.00 s"
+    )
+
+    with pytest.raises(ValueError, match="timeout"):
+        build_jsonl_export("q", _jsonl_options(), stdout)
+
+
+def test_jsonl_export_refuses_on_unrecognized_footer():
+    stdout = (
+        "# ha-archive-search compact v1\n"
+        "[v1] f.yaml:1: hello\n"
+        "engine completed in 42 milliseconds"
+    )
+
+    with pytest.raises(ValueError, match="footer missing or unrecognized"):
+        build_jsonl_export("q", _jsonl_options(), stdout)
