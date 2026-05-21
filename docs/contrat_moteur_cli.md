@@ -506,7 +506,7 @@ engine.py --query <text> [version options] [filter options] [output options]
 | No docs flag          | documentation included |
 | `--mode` not specified | `compact` |
 | `--context` not specified | 5 lines (context mode only) |
-| `--case-sensitive` not specified | **case-sensitive search** (changed in v0.5.0, see *Default behavior changes* below) |
+| `--case-sensitive` not specified | **case-insensitive search** |
 | `--regex` not specified | literal text search |
 
 ---
@@ -532,20 +532,6 @@ Behavior in v0.6.0 (planned):
 - Invocation with `--regex` produces a usage error (exit code 1) with a message pointing to this contract entry.
 
 No regex-equivalent replacement is planned. The bounded boolean grammar (`contrat_search_grammar.md`) covers the operationally relevant cases that `--regex` was previously used for.
-
----
-
-### Default behavior changes
-
-**v0.5.0 — case sensitivity default reversed.**
-
-Prior to v0.5.0, the CLI defaulted to case-insensitive search; `--case-sensitive` was required to opt into case-sensitive matching.
-
-From v0.5.0, the CLI defaults to case-sensitive search. To restore the previous behavior, pass an explicit case-insensitive flag.
-
-Rationale: alignment with the boolean grammar surface (`contrat_search_grammar.md` §3), where case-sensitive is the default for audit precision. Case-insensitive matching obscures legitimate distinctions in YAML entity names, Python identifiers, and configuration keys, which are the typical search targets in this project.
-
-Note: in v0.5.0, no `--case-insensitive` flag is introduced. A consumer requiring case-insensitive search must wait for that flag to be added in a subsequent release, or use a search term variant. This is intentional: the project lacks evidence of operational need for case-insensitive search; the flag will be added when that need is documented.
 
 ---
 
