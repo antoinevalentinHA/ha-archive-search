@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [0.5.2] - 2026-05-21
+
+### Fixed
+
+- Return structured HTTP 502 responses when JSONL export is refused due to invalid engine output.
+- Add end-to-end Flask coverage for JSONL export refusal handling.
+- Align README JSONL examples with compact parser semantics after separator cleanup.
+
+---
+
 ## [0.5.1] - 2026-05-21
 
 ### Fixed
