@@ -1,6 +1,8 @@
 # ha-archive-search
 
 [![GHCR](https://img.shields.io/badge/GHCR-container-blue)](https://github.com/antoinevalentinHA/ha-archive-search/pkgs/container/ha-archive-search)
+[![Tests](https://github.com/antoinevalentinHA/ha-archive-search/actions/workflows/tests.yml/badge.svg)](https://github.com/antoinevalentinHA/ha-archive-search/actions/workflows/tests.yml)
+[![Publish GHCR](https://github.com/antoinevalentinHA/ha-archive-search/actions/workflows/publish-ghcr.yml/badge.svg)](https://github.com/antoinevalentinHA/ha-archive-search/actions/workflows/publish-ghcr.yml)
 
 Infrastructure-side search, export and audit tooling for Home Assistant configuration snapshots.
 
