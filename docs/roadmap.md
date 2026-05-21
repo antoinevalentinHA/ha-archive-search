@@ -91,7 +91,7 @@ The four lower layers (Engine, Parser, Renderers, Machine-oriented exports) oper
 
 ## 5. Current state (v0.5.0)
 
-This section reflects the actual state of the project as of v0.4.0.
+This section reflects the actual state of the project as of v0.5.0.
 
 ### Delivered
 

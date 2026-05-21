@@ -160,7 +160,7 @@ The two `*_exists` fields allow detecting a missing mount without opening a shel
 
 | Field          | Type     | Default   | Server validation                                |
 |----------------|----------|-----------|--------------------------------------------------|
-| `query`        | text     | —         | non-empty, stripped, max 1000 chars (see B.4)    |
+| `query`        | text     | —         | non-empty, stripped, max 200 chars |
 | `context`      | checkbox | off       | boolean                                          |
 | `latest`       | checkbox | off       | boolean                                          |
 | `exclude_docs` | checkbox | off       | boolean                                          |

@@ -492,7 +492,6 @@ engine.py --query <text> [version options] [filter options] [output options]
 
 # Output
 --mode compact|context           default: compact
---output-format text             default: text
 --context N                      default: 5, ceiling: 50 (context mode only)
 
 # Bounds

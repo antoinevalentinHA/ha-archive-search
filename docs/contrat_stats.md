@@ -1,7 +1,7 @@
 # Contract — Stats endpoint (v1)
 
 **Document type**: layer contract
-**Status**: consolidated draft, ready for v0.5.0 implementation
+**Status**: deferred draft, not implemented in v0.5.0
 **Last revision**: 2026-05-20
 **Audience**: maintainers, webapp implementers, operators reading the endpoint
 **Companion documents**: `roadmap.md` §3, §8 (v0.5.0); `contrat_webapp.md`; `contrat_moteur_cli.md`; `contrat_machine_export.md`; `contrat_search_grammar.md`; `contrat_filtres.md`
