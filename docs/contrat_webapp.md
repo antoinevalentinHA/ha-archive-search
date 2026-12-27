@@ -101,6 +101,7 @@ The project does not require write access to the archive corpus.
 | `HA_SEARCH_TIMEOUT`       | `15`               |
 | `HA_SEARCH_MAX_QUERY_LEN` | `200`              |
 | `HA_SEARCH_DOCS_DIR`      | `docs`             |
+| `HA_SEARCH_ALLOWED_HOSTS` | empty (any name)   |
 
 ### Port
 
@@ -123,8 +124,15 @@ HTTP v1 justification: the service is intentionally restricted to controlled LAN
 | VPN                 | allowed   |
 | Public internet     | forbidden |
 | Public reverse proxy | forbidden |
+| Local HTTPS reverse proxy, LAN and VPN only | recommended |
 
-The host firewall must allow port `8099` only from LAN and VPN.
+The Compose files bind port `8099` to the loopback interface. Opening it to the
+LAN is an explicit choice (`HSA_BIND`), and the host firewall must then restrict
+it to LAN and VPN. See `network_access.md`.
+
+`HA_SEARCH_ALLOWED_HOSTS`, when set, restricts the host names accepted by the
+application. Other names get HTTP 421. Loopback names stay accepted for the
+health check.
 
 ---
 
@@ -192,6 +200,7 @@ The same fields and constraints apply to both `/search` and `/export`, except th
 | Incompatible options / invalid query | 400 |
 | Non-zero engine exit code         | 502  |
 | Subprocess timeout                | 504  |
+| Engine query timeout (exit code 3) | 504  |
 
 502 and 504 errors are surfaced in the HTML body (error block) and visible in container logs.
 
@@ -205,7 +214,7 @@ The engine is invoked exclusively via `subprocess.run()`, without `shell=True`.
 
 The user query is passed as a list argument, never concatenated into a command string.
 
-The subprocess timeout is `HA_SEARCH_TIMEOUT` seconds (default: 15 s).
+The subprocess timeout is `HA_SEARCH_TIMEOUT` seconds (default: 15 s). The same value is passed to the engine as `--timeout`, which applies to each version and is capped by the engine at 30 s.
 
 The service is single-worker (Flask development server, `CMD python3 /app/app.py`). Internal threading lock is valid in this context. Any migration to a multi-worker server (e.g. Gunicorn) requires an inter-process lock or a stateless strategy.
 
@@ -324,6 +333,7 @@ No streaming `Content-Length` header. The file is bounded in size by the engine 
 | Incompatible options / invalid query | 400 | inline HTML message |
 | Non-zero engine exit code         | 502  | inline HTML message |
 | Subprocess timeout                | 504  | inline HTML message |
+| Engine query timeout (exit code 3) | 504  | inline HTML message |
 
 No file is delivered on error, including timeout: a silently truncated export would violate the *bounded results* invariant by presenting a partial document as a valid archive.
 
@@ -499,3 +509,17 @@ Invariants preserved:
 - Read-only, no host filesystem writes.
 - Server-side validation remains the authority.
 - `ParsedResults` remains the canonical intermediate model; the JSONL renderer joins HTML and Markdown as a third consumer.
+
+### Network access
+
+The security review required by the governance section above was done for this
+change. It only reduces the exposure:
+
+- the Compose files listen on the loopback interface by default, Synology included;
+- a local HTTPS reverse proxy is admitted, for LAN and VPN clients only;
+- authentication stays outside the application: `docker-compose.auth.yml` puts a
+  password in front of it, and the application then publishes no port;
+- `HA_SEARCH_ALLOWED_HOSTS` is optional and empty by default;
+- the containers have a read-only filesystem and no privilege beyond reading.
+
+Unchanged: routes, engine authority, read-only corpus, no public exposure.

@@ -22,7 +22,32 @@ SEARCH_CLI = Path(os.environ.get("HA_SEARCH_CLI", "/usr/local/bin/ha-archive-sea
 TIMEOUT_SECONDS = int(os.environ.get("HA_SEARCH_TIMEOUT", "15"))
 MAX_QUERY_LEN = int(os.environ.get("HA_SEARCH_MAX_QUERY_LEN", "200"))
 
+# Exit code of the engine on a query timeout (contrat_moteur_cli.md).
+ENGINE_TIMEOUT = 3
+
+# Names under which the application may be reached. Empty: any name.
+# Protects from DNS rebinding, where a web page visited on the same network
+# makes the browser query this application under the name of that page.
+ALLOWED_HOSTS = frozenset(
+    name.strip().lower()
+    for name in os.environ.get("HA_SEARCH_ALLOWED_HOSTS", "").split(",")
+    if name.strip()
+)
+# The container health check.
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+
 app = Flask(__name__)
+
+
+@app.before_request
+def refuse_unknown_hosts():
+    if not ALLOWED_HOSTS:
+        return None
+    name = request.host.rsplit(":", 1)[0].lower()
+    if name in ALLOWED_HOSTS or name in LOCAL_HOSTS:
+        return None
+    return Response("Unknown host name\n", status=421, mimetype="text/plain")
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -458,7 +483,7 @@ def build_markdown_export(query: str, options: dict[str, bool], stdout: str) -> 
         # Mode contexte : extraction best-effort du summary uniquement.
         # Même cascade que parse_compact_output() — symétrie compact/contexte.
         summary: Summary | None = None
-        for raw_line in stdout.splitlines():
+        for raw_line in stdout.split("\n"):
             candidate = _try_match_footer(raw_line.rstrip("\n"))
             if candidate is not None:
                 summary = candidate
@@ -606,7 +631,9 @@ def validate_form() -> tuple[str, dict[str, bool], str]:
 
 
 def build_command(query: str, options: dict[str, bool]) -> list[str]:
-    cmd = ["python3", str(SEARCH_CLI), "--query", query]
+    # The engine caps this value. Without it, HA_SEARCH_TIMEOUT could only
+    # shorten a search, never extend it.
+    cmd = ["python3", str(SEARCH_CLI), "--query", query, "--timeout", str(TIMEOUT_SECONDS)]
 
     if options.get("all_versions"):
         cmd.append("--all-versions")
@@ -644,16 +671,20 @@ def run_search_cli(
             build_command(query, options),
             timeout=TIMEOUT_SECONDS,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
+
+        if result.returncode == ENGINE_TIMEOUT:
+            return None, "Search too long. Narrow the query, or search the latest version only.", 504
 
         if result.returncode != 0:
             error = result.stderr.strip() or f"Engine returned exit code {result.returncode}."
             return result, error, 502
 
         logger.info(
-            "search_completed query=%r returncode=%s stdout_bytes=%s",
-            query,
+            "search_completed query_length=%s returncode=%s stdout_bytes=%s",
+            len(query),
             result.returncode,
             len(result.stdout),
         )
@@ -661,16 +692,16 @@ def run_search_cli(
 
     except subprocess.TimeoutExpired:
         logger.warning(
-            "search_timeout query=%r timeout_seconds=%s",
-            query,
+            "search_timeout query_length=%s timeout_seconds=%s",
+            len(query),
             TIMEOUT_SECONDS,
         )
         return None, f"Search too long (>{TIMEOUT_SECONDS} s).", 504
 
     except Exception:
         logger.exception(
-            "search_internal_error query=%r",
-            query,
+            "search_internal_error query_length=%s",
+            len(query),
         )
         return None, "Internal error during search.", 500
 
@@ -692,7 +723,7 @@ def parse_compact_output(output: str) -> ParsedResults:
     versions_acc: dict[str, dict[str, list[Hit]]] = {}
     summary: Summary | None = None
     
-    raw_lines = output.splitlines()
+    raw_lines = output.split("\n")  # splitlines() would also cut the content
     lines, _format_version = _consume_format_marker(raw_lines)
     
     for raw_line in lines:
@@ -833,8 +864,8 @@ def export_markdown():
             jsonl = build_jsonl_export(query, options, result.stdout)
         except ValueError as exc:
             logger.warning(
-                "jsonl_refused query=%r reason=%s",
-                query,
+                "jsonl_refused query_length=%s reason=%s",
+                len(query),
                 exc,
             )
             return empty_template(

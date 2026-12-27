@@ -353,15 +353,19 @@ def is_allowed_extension(rel: str) -> bool:
 # Backend command builders
 # ----------------------------------------------------------
 
-def build_rg_cmd(backend: Backend, args: argparse.Namespace, root: Path) -> list[str]:
-    """Build the rg command that enumerates `root`.
+def build_rg_cmd(backend: Backend, args: argparse.Namespace) -> list[str]:
+    """Build the rg command. It runs from the version directory.
+
+    The searched path is relative: with an absolute one, rg would also apply
+    the directory exclusions to the parents of the corpus, and a corpus below a
+    directory named `logs` or `temp` would silently give no result.
 
     Extension and directory filtering is delegated to rg via --glob.
     Field separator is forced to \\0 via --null for unambiguous parsing
     of paths containing ':' or '-'.
 
     Argument order discipline:
-        rg [flags...] [filters...] --regexp <pattern> <root>
+        rg [flags...] [filters...] --regexp <pattern> <relative path>
     """
     cmd: list[str] = [
         backend.executable,
@@ -393,22 +397,19 @@ def build_rg_cmd(backend: Backend, args: argparse.Namespace, root: Path) -> list
 
     cmd.extend(["--regexp", args.query])
 
-    if args.docs_only:
-        cmd.append(str(root / DOCS_DIR))
-    else:
-        cmd.append(str(root))
+    cmd.append(DOCS_DIR if args.docs_only else ".")
 
     return cmd
 
 
-def build_grep_cmd(backend: Backend, args: argparse.Namespace, root: Path) -> list[str]:
-    """Build the recursive grep command.
+def build_grep_cmd(backend: Backend, args: argparse.Namespace) -> list[str]:
+    """Build the recursive grep command. It runs from the version directory.
 
     -Z forces \\0 separator between path and rest, enabling unambiguous
     parsing of paths containing ':' or '-'.
 
     Argument order discipline (canonical GNU):
-        grep [flags...] [filters...] -e <pattern> <root>
+        grep [flags...] [filters...] -e <pattern> <relative path>
     """
     cmd: list[str] = [
         backend.executable,
@@ -442,10 +443,7 @@ def build_grep_cmd(backend: Backend, args: argparse.Namespace, root: Path) -> li
 
     cmd.extend(["-e", args.query])
 
-    if args.docs_only:
-        cmd.append(str(root / DOCS_DIR))
-    else:
-        cmd.append(str(root))
+    cmd.append(DOCS_DIR if args.docs_only else ".")
 
     return cmd
 
@@ -453,6 +451,12 @@ def build_grep_cmd(backend: Backend, args: argparse.Namespace, root: Path) -> li
 # ----------------------------------------------------------
 # Backend output parsing (\\0 separator)
 # ----------------------------------------------------------
+
+def split_lines(output: str) -> list[str]:
+    """One item per backend line. str.splitlines() also cuts at form feeds or
+    U+2028, which are part of the content."""
+    return output.split("\n")
+
 
 def split_record(line: str) -> tuple[str, str, str] | None:
     """Split a backend output line formatted with \\0.
@@ -508,7 +512,7 @@ def parse_record(
     content = rest[idx + 1:]
 
     try:
-        real = Path(os.path.realpath(path_part))
+        real = Path(os.path.realpath(Path(version_dir) / path_part))
         real.relative_to(root_real)
     except (ValueError, OSError):
         return None
@@ -530,7 +534,7 @@ def parse_compact_output(
     output: str, *, version: str, version_dir: Path, root_real: Path
 ) -> list[Match]:
     matches: list[Match] = []
-    for raw in output.splitlines():
+    for raw in split_lines(output):
         if raw == "--":
             continue
         parsed = parse_record(raw, version_dir, root_real)
@@ -579,7 +583,7 @@ def parse_context_output(
         before = []
         after = []
 
-    for raw in output.splitlines():
+    for raw in split_lines(output):
         if raw == "--":
             flush()
             continue
@@ -625,9 +629,16 @@ def run_search(
 
     all_matches: list[Match] = []
     truncated = False
+    vanished = 0
 
     for version_dir in versions:
         version_name = version_dir.name
+
+        # The corpus is live: retention may remove a version at any time.
+        if not version_dir.is_dir():
+            eprint(f"[ha-archive-search] warning: version removed meanwhile, skipping: {version_name}")
+            vanished += 1
+            continue
 
         if args.docs_only and not (version_dir / DOCS_DIR).is_dir():
             eprint(
@@ -636,9 +647,9 @@ def run_search(
             continue
 
         if backend.name == "rg":
-            cmd = build_rg_cmd(backend, args, version_dir)
+            cmd = build_rg_cmd(backend, args)
         else:
-            cmd = build_grep_cmd(backend, args, version_dir)
+            cmd = build_grep_cmd(backend, args)
 
         try:
             proc = subprocess.run(
@@ -646,7 +657,10 @@ def run_search(
                 shell=False,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                text=True,
+                cwd=version_dir,
+                encoding="utf-8",
+                # One file in another encoding must not fail the whole search.
+                errors="replace",
                 timeout=args.timeout,
             )
         except subprocess.TimeoutExpired:
@@ -654,7 +668,7 @@ def run_search(
             shown = all_matches[: args.max_results]
             return SearchResult(
                 matches=tuple(shown),
-                versions_count=len(versions),
+                versions_count=len(versions) - vanished,
                 shown_count=len(shown),
                 total_count=len(all_matches),
                 truncated=True,
@@ -663,9 +677,13 @@ def run_search(
             )
 
         if proc.returncode not in (0, 1):
+            detail = proc.stderr.strip() or (
+                "a file or directory of this version cannot be read. Run the "
+                "search with the user that owns the archive"
+            )
             raise EnvironmentSetupError(
                 f"backend {backend.name} error on {version_name} "
-                f"(exit {proc.returncode}): {proc.stderr.strip()}"
+                f"(exit {proc.returncode}): {detail}"
             )
 
         if args.mode == "compact":
@@ -688,7 +706,7 @@ def run_search(
 
     return SearchResult(
         matches=tuple(shown),
-        versions_count=len(versions),
+        versions_count=len(versions) - vanished,
         shown_count=len(shown),
         total_count=len(all_matches),
         truncated=truncated,
