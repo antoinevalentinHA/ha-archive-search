@@ -683,8 +683,8 @@ def run_search_cli(
             return result, error, 502
 
         logger.info(
-            "search_completed query=%r returncode=%s stdout_bytes=%s",
-            query,
+            "search_completed query_length=%s returncode=%s stdout_bytes=%s",
+            len(query),
             result.returncode,
             len(result.stdout),
         )
@@ -692,16 +692,16 @@ def run_search_cli(
 
     except subprocess.TimeoutExpired:
         logger.warning(
-            "search_timeout query=%r timeout_seconds=%s",
-            query,
+            "search_timeout query_length=%s timeout_seconds=%s",
+            len(query),
             TIMEOUT_SECONDS,
         )
         return None, f"Search too long (>{TIMEOUT_SECONDS} s).", 504
 
     except Exception:
         logger.exception(
-            "search_internal_error query=%r",
-            query,
+            "search_internal_error query_length=%s",
+            len(query),
         )
         return None, "Internal error during search.", 500
 
@@ -864,8 +864,8 @@ def export_markdown():
             jsonl = build_jsonl_export(query, options, result.stdout)
         except ValueError as exc:
             logger.warning(
-                "jsonl_refused query=%r reason=%s",
-                query,
+                "jsonl_refused query_length=%s reason=%s",
+                len(query),
                 exc,
             )
             return empty_template(

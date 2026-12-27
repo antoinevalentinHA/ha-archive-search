@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - A line containing a form feed or a Unicode line separator was cut in results and exports.
 - A version removed by retention during a search made it fail. It is skipped, with a warning.
 - An unreadable file gave an empty error message.
+- The searched text was written to the container logs. A search for a leaked password left it there. Only its length is logged.
 - `HA_SEARCH_TIMEOUT` above 10 seconds had no effect. An engine timeout is reported as such (HTTP 504 instead of 502).
 - `docker/docker-compose.yml` could not build the image.
 
