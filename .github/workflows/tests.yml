@@ -76,7 +76,7 @@ jobs:
 
       - name: Password in front of the application
         run: |
-          docker compose -f docker/docker-compose.yml down
+          docker rm -f ha_archive_search_web
           docker/test_auth.sh
 
       - name: Check shell scripts
