@@ -46,3 +46,5 @@ index/
 # Project-specific
 *.log
 *.tmp
+# Password hashes of docker-compose.auth.yml
+docker/secrets/

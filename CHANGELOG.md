@@ -16,9 +16,17 @@ All notable changes to this project will be documented in this file.
 - `HA_SEARCH_TIMEOUT` above 10 seconds had no effect. An engine timeout is reported as such (HTTP 504 instead of 502).
 - `docker/docker-compose.yml` could not build the image.
 
+### Added
+
+- `docker/docker-compose.auth.yml`: password in front of the application, tested in CI.
+- `HA_SEARCH_ALLOWED_HOSTS`: host names accepted by the application, against DNS rebinding.
+- `docs/network_access.md`.
+
 ### Changed
 
-- `docker/docker-compose.yml` uses the published image, listens on the local machine unless `HSA_BIND` is set, and requires `HSA_VERSIONS`. `docker-compose.synology.yml` is unchanged.
+- `docker/docker-compose.yml` uses the published image, listens on the local machine unless `HSA_BIND` is set, and requires `HSA_VERSIONS`. its filesystem is read-only.
+- `docker/docker-compose.synology.yml` listens on the NAS only, and no longer on the whole network. Use the HTTPS reverse proxy of DSM, or set `HSA_BIND=0.0.0.0` to keep the former access. Its root user can only read.
+- Images are published by hand, from a qualified candidate (`docs/image_release.md`). A tag no longer publishes anything.
 - README: complete quick start, access warning, troubleshooting.
 - CI builds the image for amd64 and arm64 and runs a search in it. Releases are published for both.
 

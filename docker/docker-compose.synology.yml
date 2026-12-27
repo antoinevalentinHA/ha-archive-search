@@ -17,12 +17,22 @@ services:
     # Running as root avoids:
     #   Permission denied: '/versions'
     #
-    # Advanced users may replace this with a specific UID:GID.
+    # That root can only read: every privilege is dropped, except the
+    # one that reads files whatever their owner. Prefer the UID:GID of
+    # an account that can read the archive: HSA_UID, HSA_GID.
     # ==========================================================
-    user: "0:0"
+    user: "${HSA_UID:-0}:${HSA_GID:-0}"
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
 
+    # There is no authentication. Only the NAS itself can connect: open
+    # it through the HTTPS reverse proxy of DSM (docs/network_access.md).
+    # HSA_BIND=0.0.0.0 opens it, unprotected, to the whole network.
     ports:
-      - "8099:8099"
+      - "${HSA_BIND:-127.0.0.1}:8099:8099"
 
     environment:
       HA_SEARCH_VERSIONS_ROOT: /versions
@@ -30,6 +40,8 @@ services:
       HA_SEARCH_TIMEOUT: "60"
       HA_SEARCH_DOCS_DIR: "00_documentation_arsenal"
       HA_SEARCH_MAX_QUERY_LEN: "200"
+      # Names used to reach the application, for example search.home.example
+      HA_SEARCH_ALLOWED_HOSTS: "${HA_SEARCH_ALLOWED_HOSTS:-}"
 
     volumes:
       - /volume1/Backups_HA/ha_backup_timeline/versions:/versions:ro

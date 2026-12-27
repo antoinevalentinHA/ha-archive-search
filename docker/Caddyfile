@@ -1,0 +1,12 @@
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	basic_auth {
+		# One "user hash" per line.
+		import /run/secrets/search_users
+	}
+	reverse_proxy ha_archive_search_web:8099
+}

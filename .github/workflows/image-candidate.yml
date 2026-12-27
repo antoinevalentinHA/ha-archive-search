@@ -1,0 +1,35 @@
+# Builds an image to qualify. Publishes nothing: the image is an artifact of the
+# run. See docs/image_release.md.
+name: Image candidate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-qemu-action@v4
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build
+        run: |
+          .github/scripts/image.sh build docker/Dockerfile linux/amd64,linux/arm64 candidate
+          sed -n 's/^__version__ = "\(.*\)"$/version=\1/p' src/ha_archive_search/_version.py \
+            >> candidate/candidate.txt
+          { echo '```'; cat candidate/candidate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: candidate
+          path: candidate
+          retention-days: 90
+          if-no-files-found: error

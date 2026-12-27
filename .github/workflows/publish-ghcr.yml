@@ -1,56 +1,75 @@
-# .github/workflows/publish-ghcr.yml
-
+# Publishes a qualified candidate, unchanged. Never runs by itself: neither a
+# merge nor a tag publishes an image. See docs/image_release.md.
 name: Publish Docker image to GHCR
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Run number of the 'Image candidate' workflow (from its URL)"
+        required: true
+      digest:
+        description: "Digest that was qualified (sha256:...)"
+        required: true
+      latest:
+        description: "Also move the latest tag"
+        type: boolean
+        default: false
 
 permissions:
+  actions: read
   contents: read
   packages: write
+
+concurrency: image-publication
 
 env:
   IMAGE_NAME: ghcr.io/antoinevalentinha/ha-archive-search
 
 jobs:
   publish:
-    name: Build and publish Docker image
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Add required reviewers to this environment to ask for a second approval.
+    environment: image-publication
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+      - name: Check where the candidate comes from
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid run number"; exit 1; }
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")"
+          jq -e '.path == ".github/workflows/image-candidate.yml" and .head_branch == "main"
+                 and .conclusion == "success"' <<< "$run" > /dev/null \
+            || { echo "Not a successful candidate built from main"; exit 1; }
+          sha="$(jq -r .head_sha <<< "$run")"
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?head_sha=$sha&status=success" --jq .total_count)"
+          [ "$passed" -gt 0 ] || { echo "The tests did not succeed on $sha"; exit 1; }
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: candidate
+          path: candidate
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ github.token }}
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=tag
-            type=raw,value=latest
-
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ./docker/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Publish the qualified image
+        env:
+          DIGEST: ${{ inputs.digest }}
+          LATEST: ${{ inputs.latest }}
+        run: |
+          version="$(sed -n 's/^version=//p' candidate/candidate.txt)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.-]*$ ]] || { echo "Invalid version"; exit 1; }
+          tags=("v$version")
+          if [ "$LATEST" = true ]; then tags+=(latest); fi
+          .github/scripts/image.sh publish candidate "$DIGEST" "$IMAGE_NAME" "${tags[@]}"

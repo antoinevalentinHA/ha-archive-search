@@ -46,8 +46,17 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build for arm64
-        run: docker buildx build --platform linux/arm64 -f docker/Dockerfile .
+      - name: Build and publish a candidate to a local registry
+        env:
+          IMAGE_TLS: "false"
+        run: |
+          .github/scripts/image.sh build docker/Dockerfile linux/amd64,linux/arm64 candidate
+          docker run -d -p 127.0.0.1:5000:5000 registry:2
+          for _ in $(seq 20); do curl -sf http://127.0.0.1:5000/v2/ && break; sleep 1; done
+          digest="$(sed -n 's/^digest=//p' candidate/candidate.txt)"
+          .github/scripts/image.sh publish candidate "$digest" localhost:5000/demo v0.0.1 latest
+          skopeo inspect --raw --tls-verify=false docker://localhost:5000/demo:latest > pushed.json
+          echo "${digest#sha256:}  pushed.json" | sha256sum -c
 
       - name: Build for this machine
         run: |
@@ -65,6 +74,14 @@ jobs:
           curl -sf -d "query=light.kitchen" -d "format=jsonl" http://127.0.0.1:8099/export | tee result.jsonl
           grep -q '"match_count":1' result.jsonl
 
+      - name: Password in front of the application
+        run: |
+          docker compose -f docker/docker-compose.yml down
+          docker/test_auth.sh
+
+      - name: Check shell scripts
+        run: shellcheck docker/*.sh .github/scripts/*.sh
+
       - name: Container logs
         if: failure()
-        run: docker logs ha_archive_search_web
+        run: docker logs ha_archive_search_web || true

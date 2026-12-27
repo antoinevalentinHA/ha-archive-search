@@ -25,7 +25,29 @@ MAX_QUERY_LEN = int(os.environ.get("HA_SEARCH_MAX_QUERY_LEN", "200"))
 # Exit code of the engine on a query timeout (contrat_moteur_cli.md).
 ENGINE_TIMEOUT = 3
 
+# Names under which the application may be reached. Empty: any name.
+# Protects from DNS rebinding, where a web page visited on the same network
+# makes the browser query this application under the name of that page.
+ALLOWED_HOSTS = frozenset(
+    name.strip().lower()
+    for name in os.environ.get("HA_SEARCH_ALLOWED_HOSTS", "").split(",")
+    if name.strip()
+)
+# The container health check.
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost"})
+
 app = Flask(__name__)
+
+
+@app.before_request
+def refuse_unknown_hosts():
+    if not ALLOWED_HOSTS:
+        return None
+    name = request.host.rsplit(":", 1)[0].lower()
+    if name in ALLOWED_HOSTS or name in LOCAL_HOSTS:
+        return None
+    return Response("Unknown host name\n", status=421, mimetype="text/plain")
+
 
 logging.basicConfig(
     level=logging.INFO,

@@ -19,7 +19,10 @@ services:
       HA_SEARCH_CLI: /usr/local/bin/ha-archive-search
       HA_SEARCH_TIMEOUT: "15"
       HA_SEARCH_MAX_QUERY_LEN: "200"
+      HA_SEARCH_ALLOWED_HOSTS: "${HA_SEARCH_ALLOWED_HOSTS:-}"
     volumes:
       - ${HSA_VERSIONS:?set HSA_VERSIONS to the directory of the versions}:/versions:ro
+    read_only: true
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

@@ -101,6 +101,7 @@ The project does not require write access to the archive corpus.
 | `HA_SEARCH_TIMEOUT`       | `15`               |
 | `HA_SEARCH_MAX_QUERY_LEN` | `200`              |
 | `HA_SEARCH_DOCS_DIR`      | `docs`             |
+| `HA_SEARCH_ALLOWED_HOSTS` | empty (any name)   |
 
 ### Port
 
@@ -123,8 +124,15 @@ HTTP v1 justification: the service is intentionally restricted to controlled LAN
 | VPN                 | allowed   |
 | Public internet     | forbidden |
 | Public reverse proxy | forbidden |
+| Local HTTPS reverse proxy, LAN and VPN only | recommended |
 
-The host firewall must allow port `8099` only from LAN and VPN.
+The Compose files bind port `8099` to the loopback interface. Opening it to the
+LAN is an explicit choice (`HSA_BIND`), and the host firewall must then restrict
+it to LAN and VPN. See `network_access.md`.
+
+`HA_SEARCH_ALLOWED_HOSTS`, when set, restricts the host names accepted by the
+application. Other names get HTTP 421. Loopback names stay accepted for the
+health check.
 
 ---
 
@@ -501,3 +509,17 @@ Invariants preserved:
 - Read-only, no host filesystem writes.
 - Server-side validation remains the authority.
 - `ParsedResults` remains the canonical intermediate model; the JSONL renderer joins HTML and Markdown as a third consumer.
+
+### Network access
+
+The security review required by the governance section above was done for this
+change. It only reduces the exposure:
+
+- the Compose files listen on the loopback interface by default, Synology included;
+- a local HTTPS reverse proxy is admitted, for LAN and VPN clients only;
+- authentication stays outside the application: `docker-compose.auth.yml` puts a
+  password in front of it, and the application then publishes no port;
+- `HA_SEARCH_ALLOWED_HOSTS` is optional and empty by default;
+- the containers have a read-only filesystem and no privilege beyond reading.
+
+Unchanged: routes, engine authority, read-only corpus, no public exposure.

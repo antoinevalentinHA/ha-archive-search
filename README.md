@@ -383,6 +383,8 @@ Available tags include:
 - `latest`
 - versioned releases (`v0.6.2`, etc.)
 
+Images are published by hand after qualification: see [image releases](docs/image_release.md).
+
 ---
 
 ## Synology DSM deployment
@@ -405,15 +407,16 @@ Typical error:
 [Errno 13] Permission denied: '/versions'
 ```
 
-The Synology compose example explicitly runs the container as root:
+The Synology compose example runs the container as root by default, which avoids
+traversal failures on DSM-mounted shared folders. That root can only read: its
+privileges are dropped and its filesystem is read-only. Set `HSA_UID` and
+`HSA_GID` to use an account that can read the archive instead.
 
-```yaml
-user: "0:0"
-```
+### Access
 
-This avoids traversal failures on DSM-mounted shared folders.
-
-Advanced users may replace this with a custom UID:GID mapping.
+The port only listens on the NAS itself. `http://NAS:8099` no longer answers from
+another machine: use the HTTPS reverse proxy of DSM, with or without a password.
+See [network access](docs/network_access.md).
 
 ---
 
