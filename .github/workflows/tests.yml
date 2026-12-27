@@ -33,3 +33,38 @@ jobs:
 
       - name: Run tests
         run: python -m pytest
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build for arm64
+        run: docker buildx build --platform linux/arm64 -f docker/Dockerfile .
+
+      - name: Build for this machine
+        run: |
+          docker buildx build --load -f docker/Dockerfile \
+            -t ghcr.io/antoinevalentinha/ha-archive-search:latest .
+
+      - name: Search through the Compose example
+        run: |
+          export HSA_VERSIONS="$RUNNER_TEMP/versions" HSA_UID="$(id -u)" HSA_GID="$(id -g)"
+          mkdir -p "$HSA_VERSIONS/2026-12-01_04-45_demo"
+          echo "entity_id: light.kitchen" > "$HSA_VERSIONS/2026-12-01_04-45_demo/configuration.yaml"
+          chmod 600 "$HSA_VERSIONS/2026-12-01_04-45_demo/configuration.yaml"
+          docker compose -f docker/docker-compose.yml up -d --pull never
+          for _ in $(seq 30); do curl -sf http://127.0.0.1:8099/health && break; sleep 1; done
+          curl -sf -d "query=light.kitchen" -d "format=jsonl" http://127.0.0.1:8099/export | tee result.jsonl
+          grep -q '"match_count":1' result.jsonl
+
+      - name: Container logs
+        if: failure()
+        run: docker logs ha_archive_search_web

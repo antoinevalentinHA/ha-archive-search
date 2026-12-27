@@ -22,28 +22,59 @@ The system operates on immutable extracted snapshots produced and retained on ex
 
 ## Quick start
 
-Pull the official container image from GitHub Container Registry:
+### 1. Get a corpus
 
-```bash
-docker pull ghcr.io/antoinevalentinha/ha-archive-search:latest
+This tool reads **extracted** snapshots. It cannot open Home Assistant backups
+(`.tar` files): extract them with
+[`ha-state-archive`](https://github.com/antoinevalentinHA/ha-state-archive),
+which decrypts, versions and purges them. Any other way of producing the layout
+below works too:
+
+```text
+versions/
+├── 2026-12-01_04-45_first/
+│   ├── configuration.yaml
+│   └── automations.yaml
+└── 2026-12-02_04-45_second/
+    └── ...
 ```
 
-Run with Docker:
+To try it at once, copy your configuration into a directory named that way,
+**without** `secrets.yaml`.
+
+### 2. Start the web application
 
 ```bash
-docker run -p 8099:8099 \
+docker run --rm -p 127.0.0.1:8099:8099 \
+  --user "$(id -u):$(id -g)" \
+  -v /path/to/versions:/versions:ro \
   ghcr.io/antoinevalentinha/ha-archive-search:latest
 ```
 
-Example with Docker Compose:
+Open <http://localhost:8099>. With Docker Compose, see
+[`docker/docker-compose.yml`](docker/docker-compose.yml).
 
-```yaml
-services:
-  ha-archive-search:
-    image: ghcr.io/antoinevalentinha/ha-archive-search:latest
-    ports:
-      - "8099:8099"
-```
+`--user` must be the user that owns the archive: files extracted from a backup
+are often readable by their owner only.
+
+### 3. Open it to your network, if needed
+
+**The application has no authentication.** Whoever reaches the port reads the
+whole archive, including credentials written in YAML files. The examples only
+listen on the local machine. To use it from another device, replace `127.0.0.1`
+by the LAN address of the server and restrict the port with a firewall, or use
+an authenticating reverse proxy or a VPN. Never expose it to the Internet.
+
+### Troubleshooting
+
+| Message | Cause |
+|---|---|
+| `Versions directory not accessible` | The volume is not mounted on `/versions` |
+| `no version available` | No directory is named `YYYY-MM-DD_HH-MM...` directly in the mounted directory |
+| `cannot be read`, `Permission denied` | `--user` is not the owner of the archive. On Synology, see [below](#synology-dsm-deployment) |
+| `Search too long` | Search the latest version only, or raise `HA_SEARCH_TIMEOUT` |
+
+A search without the *All versions* option covers the latest version only.
 
 ---
 
