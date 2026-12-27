@@ -22,6 +22,9 @@ SEARCH_CLI = Path(os.environ.get("HA_SEARCH_CLI", "/usr/local/bin/ha-archive-sea
 TIMEOUT_SECONDS = int(os.environ.get("HA_SEARCH_TIMEOUT", "15"))
 MAX_QUERY_LEN = int(os.environ.get("HA_SEARCH_MAX_QUERY_LEN", "200"))
 
+# Exit code of the engine on a query timeout (contrat_moteur_cli.md).
+ENGINE_TIMEOUT = 3
+
 app = Flask(__name__)
 
 logging.basicConfig(
@@ -458,7 +461,7 @@ def build_markdown_export(query: str, options: dict[str, bool], stdout: str) -> 
         # Mode contexte : extraction best-effort du summary uniquement.
         # Même cascade que parse_compact_output() — symétrie compact/contexte.
         summary: Summary | None = None
-        for raw_line in stdout.splitlines():
+        for raw_line in stdout.split("\n"):
             candidate = _try_match_footer(raw_line.rstrip("\n"))
             if candidate is not None:
                 summary = candidate
@@ -606,7 +609,9 @@ def validate_form() -> tuple[str, dict[str, bool], str]:
 
 
 def build_command(query: str, options: dict[str, bool]) -> list[str]:
-    cmd = ["python3", str(SEARCH_CLI), "--query", query]
+    # The engine caps this value. Without it, HA_SEARCH_TIMEOUT could only
+    # shorten a search, never extend it.
+    cmd = ["python3", str(SEARCH_CLI), "--query", query, "--timeout", str(TIMEOUT_SECONDS)]
 
     if options.get("all_versions"):
         cmd.append("--all-versions")
@@ -644,8 +649,12 @@ def run_search_cli(
             build_command(query, options),
             timeout=TIMEOUT_SECONDS,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
+
+        if result.returncode == ENGINE_TIMEOUT:
+            return None, "Search too long. Narrow the query, or search the latest version only.", 504
 
         if result.returncode != 0:
             error = result.stderr.strip() or f"Engine returned exit code {result.returncode}."
@@ -692,7 +701,7 @@ def parse_compact_output(output: str) -> ParsedResults:
     versions_acc: dict[str, dict[str, list[Hit]]] = {}
     summary: Summary | None = None
     
-    raw_lines = output.splitlines()
+    raw_lines = output.split("\n")  # splitlines() would also cut the content
     lines, _format_version = _consume_format_marker(raw_lines)
     
     for raw_line in lines:

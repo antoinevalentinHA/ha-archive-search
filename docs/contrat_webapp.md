@@ -192,6 +192,7 @@ The same fields and constraints apply to both `/search` and `/export`, except th
 | Incompatible options / invalid query | 400 |
 | Non-zero engine exit code         | 502  |
 | Subprocess timeout                | 504  |
+| Engine query timeout (exit code 3) | 504  |
 
 502 and 504 errors are surfaced in the HTML body (error block) and visible in container logs.
 
@@ -205,7 +206,7 @@ The engine is invoked exclusively via `subprocess.run()`, without `shell=True`.
 
 The user query is passed as a list argument, never concatenated into a command string.
 
-The subprocess timeout is `HA_SEARCH_TIMEOUT` seconds (default: 15 s).
+The subprocess timeout is `HA_SEARCH_TIMEOUT` seconds (default: 15 s). The same value is passed to the engine as `--timeout`, which applies to each version and is capped by the engine at 30 s.
 
 The service is single-worker (Flask development server, `CMD python3 /app/app.py`). Internal threading lock is valid in this context. Any migration to a multi-worker server (e.g. Gunicorn) requires an inter-process lock or a stateless strategy.
 
@@ -324,6 +325,7 @@ No streaming `Content-Length` header. The file is bounded in size by the engine 
 | Incompatible options / invalid query | 400 | inline HTML message |
 | Non-zero engine exit code         | 502  | inline HTML message |
 | Subprocess timeout                | 504  | inline HTML message |
+| Engine query timeout (exit code 3) | 504  | inline HTML message |
 
 No file is delivered on error, including timeout: a silently truncated export would violate the *bounded results* invariant by presenting a partial document as a valid archive.
 
